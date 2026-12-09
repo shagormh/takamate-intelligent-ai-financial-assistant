@@ -10,9 +10,14 @@ class ApiService {
   String? token;
   void Function()? onUnauthorized;
 
-  // Web/desktop: 127.0.0.1, Android emulator: 10.0.2.2
-  String get baseUrl =>
-      kIsWeb ? 'http://127.0.0.1:8000/api' : 'http://10.0.2.2:8000/api';
+  // Override at build time for a real phone:
+  // flutter build apk --release --dart-define=API_BASE_URL=http://<PC-LAN-IP>:8000/api
+  // Web/desktop default: 127.0.0.1, Android emulator default: 10.0.2.2
+  String get baseUrl {
+    const defined = String.fromEnvironment('API_BASE_URL');
+    if (defined.isNotEmpty) return defined;
+    return kIsWeb ? 'http://127.0.0.1:8000/api' : 'http://10.0.2.2:8000/api';
+  }
 
   Future<void> loadToken() async {
     final prefs = await SharedPreferences.getInstance();
