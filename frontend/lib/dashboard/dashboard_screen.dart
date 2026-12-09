@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../core/app_colors.dart';
 import '../core/app_strings.dart';
 import '../models/expense.dart';
+import '../models/recovery_plan.dart';
 import '../services/budget_service.dart';
 import '../services/category_store.dart';
 import '../services/extra_finance_store.dart';
@@ -15,7 +17,8 @@ import 'widgets/guide_card.dart';
 import 'widgets/recovery_plans_sheet.dart';
 
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key});
+  final VoidCallback? onOpenProfile;
+  const DashboardScreen({super.key, this.onOpenProfile});
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -25,6 +28,61 @@ class _DashboardScreenState extends State<DashboardScreen> {
   final _budgetService = const BudgetService();
   final _store = ExpenseStore.instance;
   final _profileStore = ProfileStore.instance;
+
+  String? _selectedPlanTitle;
+  int? _selectedPlanDays;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSelectedPlan();
+  }
+
+  Future<void> _loadSelectedPlan() async {
+    final prefs = await SharedPreferences.getInstance();
+    final date = prefs.getString('recovery_plan_date');
+    final today = DateTime.now();
+    final todayKey =
+        '${today.year}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
+    if (date != todayKey) return;
+    final title = prefs.getString('recovery_plan_title');
+    final days = prefs.getInt('recovery_plan_days');
+    if (title == null || days == null || !mounted) return;
+    setState(() {
+      _selectedPlanTitle = title;
+      _selectedPlanDays = days;
+    });
+  }
+
+  Future<void> _selectPlan(RecoveryPlan plan, int overspent) async {
+    final today = DateTime.now();
+    final todayKey =
+        '${today.year}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('recovery_plan_title', plan.title);
+    await prefs.setInt('recovery_plan_target', plan.dailyTarget);
+    await prefs.setInt('recovery_plan_days', plan.days);
+    await prefs.setString('recovery_plan_date', todayKey);
+
+    await NotificationService.instance.scheduleRecoveryReminder(
+      dailyTarget: plan.dailyTarget,
+      days: plan.days,
+      overspent: overspent,
+    );
+
+    if (!mounted) return;
+    setState(() {
+      _selectedPlanTitle = plan.title;
+      _selectedPlanDays = plan.days;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Plan selected: ${plan.title} — ৳${plan.dailyTarget}/দিন। কাল সকাল ৯টায় reminder ashbe।',
+        ),
+      ),
+    );
+  }
 
   BudgetSummary _summary(int spentToday) {
     final p = _profileStore.profile;
@@ -380,6 +438,133 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return '$hour:${m.toString().padLeft(2, '0')} $ampm';
   }
 
+  Widget _debtsCard(bool en) {
+    final debts = ExtraFinanceStore.instance.debts;
+    int bdt(dynamic paisa) => ((paisa as num?)?.toInt() ?? 0) ~/ 100;
+    final lent = debts
+        .where((d) => d['direction'] == 'lent')
+        .fold<int>(0, (s, d) => s + bdt(d['remaining_paisa']));
+    final borrowed = debts
+        .where((d) => d['direction'] == 'borrowed')
+        .fold<int>(0, (s, d) => s + bdt(d['remaining_paisa']));
+    final today = DateTime.now();
+    DateTime? nearest;
+    String? nearestPerson;
+    var overdueCount = 0;
+    for (final d in debts) {
+      final dueRaw = d['due_date']?.toString();
+      if (dueRaw == null || dueRaw.isEmpty) continue;
+      final due = DateTime.tryParse(dueRaw);
+      if (due == null) continue;
+      if (due.isBefore(DateTime(today.year, today.month, today.day))) {
+        overdueCount++;
+      }
+      if (nearest == null || due.isBefore(nearest)) {
+        nearest = due;
+        nearestPerson = (d['person_name'] ?? '').toString();
+      }
+    }
+    final net = lent - borrowed;
+    return InkWell(
+      onTap: widget.onOpenProfile,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.handshake_outlined,
+                  color: AppColors.primary,
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    en ? 'Debts' : 'বাকি হিসাব',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primaryDark,
+                    ),
+                  ),
+                ),
+                if (widget.onOpenProfile != null)
+                  const Icon(Icons.chevron_right_rounded, color: Colors.grey),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        en ? 'Lent to others' : 'অন্যকে দেওয়া বাকি',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey.shade700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '৳$lent',
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF1F7A5A),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        en ? 'You owe' : 'আপনার বাকি',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey.shade700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '৳$borrowed',
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFFE07A2F),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              '${en ? 'Net' : 'নিট'}: ৳$net'
+              '${overdueCount > 0 ? '  •  $overdueCount overdue' : ''}'
+              '${nearest != null ? '  •  ${en ? 'Due' : 'মেয়াদ'}: ${nearest.day}/${nearest.month}/${nearest.year} ($nearestPerson)' : ''}',
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _notifTile({
     required IconData icon,
     required Color color,
@@ -429,7 +614,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([_store, _profileStore]),
+      listenable: Listenable.merge([
+        _store,
+        _profileStore,
+        ExtraFinanceStore.instance,
+      ]),
       builder: (context, _) {
         final todayExpenses = _store.todayItems;
         final spentToday = _store.todayExpenses.fold<int>(
@@ -437,6 +626,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
           (sum, e) => sum + e.amount,
         );
         final summary = _summary(spentToday);
+        // Selected plan target is recomputed from CURRENT plans, so the
+        // tomorrow goal updates live when spending changes after selection.
+        RecoveryPlan? matchedPlan;
+        if (_selectedPlanDays != null && _selectedPlanTitle != null) {
+          for (final pl in summary.plans) {
+            if (pl.days == _selectedPlanDays &&
+                pl.title.startsWith(_selectedPlanTitle!)) {
+              matchedPlan = pl;
+              break;
+            }
+          }
+        }
         final profile = _profileStore.profile;
         final en = AppStrings.isEnglish(profile.language);
         final profileSet = _profileStore.isSet;
@@ -512,18 +713,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   const SizedBox(height: 16),
                   GuideCard(
                     summary: summary,
+                    selectedPlanTitle: matchedPlan?.title,
+                    selectedPlanTarget: matchedPlan?.dailyTarget,
+                    selectedPlanDays: matchedPlan?.days,
                     onSeePlans: () => RecoveryPlansSheet.show(
                       context,
                       overspent: summary.overspent,
                       plans: summary.plans,
-                      onSelectPlan: () =>
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                "Plan selected. We'll remind you tomorrow.",
-                              ),
-                            ),
-                          ),
+                      onSelectPlan: (plan) =>
+                          _selectPlan(plan, summary.overspent),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -550,6 +748,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                     ],
                   ),
+                  if (ExtraFinanceStore.instance.debts.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    _debtsCard(en),
+                  ],
                   const SizedBox(height: 20),
                   Text(
                     AppStrings.quickActions(en),

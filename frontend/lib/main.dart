@@ -73,12 +73,12 @@ class AppShell extends StatefulWidget {
 class _AppShellState extends State<AppShell> {
   int _index = 0;
 
-  final List<Widget> _pages = const [
-    DashboardScreen(),
-    TransactionsScreen(),
-    InsightsScreen(),
-    AiCompanionScreen(),
-    ProfileScreen(),
+  late final List<Widget> _pages = [
+    DashboardScreen(onOpenProfile: () => setState(() => _index = 4)),
+    const TransactionsScreen(),
+    const InsightsScreen(),
+    const AiCompanionScreen(),
+    const ProfileScreen(),
   ];
 
   @override

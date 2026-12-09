@@ -4,6 +4,7 @@ import 'mentor_service.dart';
 import '../services/api_service.dart';
 import '../services/budget_service.dart';
 import '../services/expense_store.dart';
+import '../services/extra_finance_store.dart';
 import '../services/profile_store.dart';
 
 class AiCompanionScreen extends StatefulWidget {
@@ -147,6 +148,18 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
           ? ' $topCategory khate ektu komale kaler target sohoj hobe.'
           : '';
       return 'Aj ৳${summary.overspent} beshi khoroch hoyeche. Kal ৳${summary.tomorrowRecoverTarget} rakhlei adjust hobe.$extra';
+    }
+
+    // Overdue debt reminder (real data).
+    final today = DateTime.now();
+    for (final d in ExtraFinanceStore.instance.debts) {
+      final remaining = ((d['remaining_paisa'] as num?)?.toInt() ?? 0) ~/ 100;
+      final due = DateTime.tryParse((d['due_date'] ?? '').toString());
+      if (remaining > 0 &&
+          due != null &&
+          due.isBefore(DateTime(today.year, today.month, today.day))) {
+        return '${d['person_name']} er kache ৳$remaining baki ache, due date par hoye geche. Profile theke dekhen.';
+      }
     }
 
     if (topCategory != null && total > 0 && topAmount * 2 >= total) {

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import '../models/recovery_plan.dart';
 
 class BudgetSummary {
+  final int savingsGoal;
   final int variableBudget;
   final int todayBaseLimit;
   final int spentToday;
@@ -12,6 +13,7 @@ class BudgetSummary {
   final List<RecoveryPlan> plans;
 
   const BudgetSummary({
+    required this.savingsGoal,
     required this.variableBudget,
     required this.todayBaseLimit,
     required this.spentToday,
@@ -53,8 +55,8 @@ class BudgetService {
     final overspent = math.max(0, spentToday - todayBaseLimit);
     final remainingAfterToday = variableBudget - spentBeforeToday - spentToday;
     final tomorrowBase = daysLeftFromTomorrow > 0
-        ? (remainingAfterToday / daysLeftFromTomorrow).floor()
-        : remainingAfterToday;
+        ? math.max(0, (remainingAfterToday / daysLeftFromTomorrow).floor())
+        : math.max(0, remainingAfterToday);
 
     // Primary rule: recover tomorrow (not spread over all remaining days)
     final tomorrowRecoverTarget = math.max(0, todayBaseLimit - overspent);
@@ -66,6 +68,7 @@ class BudgetService {
     );
 
     return BudgetSummary(
+      savingsGoal: savingsGoal,
       variableBudget: variableBudget,
       todayBaseLimit: todayBaseLimit,
       spentToday: spentToday,

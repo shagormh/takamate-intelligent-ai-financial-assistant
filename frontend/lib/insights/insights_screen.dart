@@ -3,6 +3,7 @@ import '../core/app_colors.dart';
 import '../models/expense.dart';
 import '../services/budget_service.dart';
 import '../services/expense_store.dart';
+import '../services/extra_finance_store.dart';
 import '../services/profile_store.dart';
 
 class InsightsScreen extends StatefulWidget {
@@ -32,7 +33,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
     const budgetService = BudgetService();
 
     return ListenableBuilder(
-      listenable: Listenable.merge([store, profileStore]),
+      listenable: Listenable.merge([
+        store,
+        profileStore,
+        ExtraFinanceStore.instance,
+      ]),
       builder: (context, _) {
         final items = store.allSorted;
         final now = DateTime.now();
@@ -234,6 +239,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
                         ),
                 ),
                 const SizedBox(height: 16),
+                _Card(title: 'Debts', child: _debtsList(today)),
+                const SizedBox(height: 16),
                 _Card(
                   title: 'Smart Tip',
                   child: Row(
@@ -285,6 +292,66 @@ class _InsightsScreenState extends State<InsightsScreen> {
       backgroundColor: Colors.white,
       side: const BorderSide(color: Color(0xFFE2EAE7)),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+    );
+  }
+
+  Widget _debtsList(DateTime today) {
+    final debts = ExtraFinanceStore.instance.debts;
+    int bdt(dynamic paisa) => ((paisa as num?)?.toInt() ?? 0) ~/ 100;
+    if (debts.isEmpty) {
+      return Text(
+        'No debts tracked yet — Profile theke jog korun',
+        style: TextStyle(color: Colors.grey.shade600),
+      );
+    }
+    return Column(
+      children: [
+        for (final d in debts)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${d['person_name'] ?? ''} (${d['direction'] == 'lent' ? 'Lent' : 'Borrowed'})',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF163B2F),
+                    ),
+                  ),
+                ),
+                Builder(
+                  builder: (_) {
+                    final due = DateTime.tryParse(
+                      (d['due_date'] ?? '').toString(),
+                    );
+                    final overdue =
+                        due != null &&
+                        due.isBefore(
+                          DateTime(today.year, today.month, today.day),
+                        ) &&
+                        bdt(d['remaining_paisa']) > 0;
+                    return Text(
+                      overdue ? 'Overdue • ' : '',
+                      style: const TextStyle(
+                        color: Color(0xFFD9534F),
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                      ),
+                    );
+                  },
+                ),
+                Text(
+                  '৳${bdt(d['remaining_paisa'])}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF163B2F),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 

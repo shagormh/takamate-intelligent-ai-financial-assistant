@@ -98,4 +98,49 @@ class NotificationService {
       notificationDetails: details,
     );
   }
+
+  /// One-time reminder tomorrow at 9:00 AM for the selected recovery plan.
+  /// Re-selecting a plan replaces the previous reminder (same id).
+  Future<void> scheduleRecoveryReminder({
+    required int dailyTarget,
+    required int days,
+    required int overspent,
+  }) async {
+    if (!_initialized || kIsWeb) return;
+    const details = NotificationDetails(
+      android: AndroidNotificationDetails(
+        'recovery_plan',
+        'Recovery Plan',
+        channelDescription: 'Reminder for your selected recovery plan',
+        importance: Importance.high,
+        priority: Priority.high,
+      ),
+    );
+
+    final now = tz.TZDateTime.now(tz.local);
+    var scheduled = tz.TZDateTime(
+      tz.local,
+      now.year,
+      now.month,
+      now.day + 1,
+      9,
+      0,
+    );
+    if (scheduled.isBefore(now)) {
+      scheduled = scheduled.add(const Duration(days: 1));
+    }
+
+    final body = days <= 1
+        ? 'Ajker plan: ৳$dailyTarget er moddhe khoroch korun — ajer beshi ৳$overspent adjust hobe.'
+        : 'Agami $days din protidin ৳$dailyTarget kore khoroch korun — plan onujayi adjust hobe.';
+
+    await _plugin.zonedSchedule(
+      id: 3001,
+      title: 'কালকের বাজেট প্ল্যান',
+      body: body,
+      scheduledDate: scheduled,
+      notificationDetails: details,
+      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+    );
+  }
 }
