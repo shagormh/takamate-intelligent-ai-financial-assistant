@@ -20,7 +20,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final items = [...all]..sort((a, b) => b.time.compareTo(a.time));
     switch (_selectedFilter) {
       case 'Today':
-        return items.where((e) => _isSameDay(e.time, DateTime(2026, 12, 8))).toList();
+        return items.where((e) => _isSameDay(e.time, DateTime.now())).toList();
       case 'Food':
       case 'Transport':
       case 'Bills':
@@ -34,7 +34,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
   bool _isSameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
 
   String _dayLabel(DateTime date) {
-    final today = DateTime(2026, 12, 8);
+    final today = DateTime.now();
     final yesterday = today.subtract(const Duration(days: 1));
     if (_isSameDay(date, today)) return 'Today';
     if (_isSameDay(date, yesterday)) return 'Yesterday';

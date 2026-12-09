@@ -24,13 +24,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   BudgetSummary _summary(int spentToday) {
     final p = _profileStore.profile;
+    final now = DateTime.now();
     return _budgetService.calculate(
       monthlySalary: p.monthlySalary,
       savingsGoal: p.savingsGoal,
       fixedExpenses: p.fixedExpenses,
-      daysInMonth: 30,
-      dayOfMonth: 1,
-      spentBeforeToday: 0,
+      daysInMonth: _store.daysInCurrentMonth,
+      dayOfMonth: now.day,
+      spentBeforeToday: _store.spentBeforeTodayCurrentMonth,
       spentToday: spentToday,
     );
   }
@@ -142,7 +143,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  void _showVoiceDemo() {
+  void _showVoiceInfo() {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -258,7 +259,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       context,
                       overspent: summary.overspent,
                       plans: summary.plans,
-                      onSelectPlan: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Plan selected (demo). We'll remind you tomorrow."))),
+                      onSelectPlan: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text("Plan selected. We'll remind you tomorrow."))),
                     ),
                   ),
                   const SizedBox(height: 16),
@@ -276,7 +277,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     children: [
                       Expanded(child: _ActionButton(label: 'Add Expense', icon: Icons.add_rounded, background: const Color(0xFF1F7A5A), foreground: Colors.white, onTap: () => _openExpenseSheet())),
                       const SizedBox(width: 12),
-                      Expanded(child: _ActionButton(label: 'Voice Entry', icon: Icons.mic_rounded, background: Colors.white, foreground: const Color(0xFF163B2F), onTap: _showVoiceDemo)),
+                      Expanded(child: _ActionButton(label: 'Voice Entry', icon: Icons.mic_rounded, background: Colors.white, foreground: const Color(0xFF163B2F), onTap: _showVoiceInfo)),
                     ],
                   ),
                   const SizedBox(height: 24),

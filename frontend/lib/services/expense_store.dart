@@ -20,6 +20,20 @@ class ExpenseStore extends ChangeNotifier {
 
   List<Expense> get allSorted => [..._items]..sort((a, b) => b.time.compareTo(a.time));
 
+  /// Total spent in the current month before today (from real API data).
+  int get spentBeforeTodayCurrentMonth {
+    final now = DateTime.now();
+    return _items
+        .where((e) => e.time.year == now.year && e.time.month == now.month && e.time.day < now.day)
+        .fold<int>(0, (sum, e) => sum + e.amount);
+  }
+
+  /// Number of days in the current month.
+  int get daysInCurrentMonth {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month + 1, 0).day;
+  }
+
   Future<void> load() async {
     loading = true;
     error = null;

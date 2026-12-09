@@ -22,18 +22,23 @@ class DashboardController extends Controller
             ->get();
 
         $spentToday = (int) $todayTransactions->sum('amount');
-        $monthlySalary = $profile->monthly_salary ?? 20000;
-        $fixedExpenses = $profile->fixed_expenses ?? 6000;
-        $savingsGoal = $profile->savings_goal ?? 5000;
-        $variableBudget = $monthlySalary - $fixedExpenses - $savingsGoal;
+        $monthlySalary = $profile->monthly_salary ?? 0;
+        $fixedExpenses = $profile->fixed_expenses ?? 0;
+        $savingsGoal = $profile->savings_goal ?? 0;
+        $variableBudget = max(0, $monthlySalary - $fixedExpenses - $savingsGoal);
 
-        // Simple MVP: day 1 / 30-day month assumptions (can be dynamic later)
-        $dayOfMonth = 1;
-        $daysInMonth = 30;
-        $spentBeforeToday = 0;
-        $daysLeftIncludingToday = $daysInMonth - $dayOfMonth + 1;
+        // Dynamic month context from the requested date (no fixed assumptions).
+        $dateObj = Carbon::parse($date);
+        $dayOfMonth = $dateObj->day;
+        $daysInMonth = $dateObj->daysInMonth;
+        $spentBeforeToday = (int) Transaction::where('user_id', $userId)
+            ->whereYear('occurred_at', $dateObj->year)
+            ->whereMonth('occurred_at', $dateObj->month)
+            ->whereDate('occurred_at', '<', $date)
+            ->sum('amount');
+        $daysLeftIncludingToday = max(1, $daysInMonth - $dayOfMonth + 1);
         $remainingAfterToday = $variableBudget - $spentBeforeToday - $spentToday;
-        $todayBaseLimit = (int) ceil(($variableBudget - $spentBeforeToday) / $daysLeftIncludingToday);
+        $todayBaseLimit = max(0, (int) ceil(($variableBudget - $spentBeforeToday) / $daysLeftIncludingToday));
         $overspent = max(0, $spentToday - $todayBaseLimit);
         $tomorrowRecoverTarget = max(0, $todayBaseLimit - $overspent);
 

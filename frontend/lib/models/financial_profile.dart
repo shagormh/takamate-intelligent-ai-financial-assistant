@@ -23,7 +23,7 @@ class FinancialProfile {
 
   factory FinancialProfile.fromJson(Map<String, dynamic> json) {
     return FinancialProfile(
-      name: json['name'] ?? 'Rahim',
+      name: json['name'] ?? '',
       monthlySalary: (json['monthly_salary'] as num).toInt(),
       fixedExpenses: (json['fixed_expenses'] as num).toInt(),
       savingsGoal: (json['savings_goal'] as num).toInt(),

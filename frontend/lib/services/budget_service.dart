@@ -39,11 +39,11 @@ class BudgetService {
     required int spentBeforeToday,
     required int spentToday,
   }) {
-    final variableBudget = monthlySalary - savingsGoal - fixedExpenses;
-    final daysLeftIncludingToday = daysInMonth - dayOfMonth + 1;
+    final variableBudget = math.max(0, monthlySalary - savingsGoal - fixedExpenses);
+    final daysLeftIncludingToday = math.max(1, daysInMonth - dayOfMonth + 1);
     final daysLeftFromTomorrow = math.max(0, daysInMonth - dayOfMonth);
     final remainingIncludingToday = variableBudget - spentBeforeToday;
-    final todayBaseLimit = (remainingIncludingToday / daysLeftIncludingToday).ceil();
+    final todayBaseLimit = math.max(0, (remainingIncludingToday / daysLeftIncludingToday).ceil());
     final overspent = math.max(0, spentToday - todayBaseLimit);
     final remainingAfterToday = variableBudget - spentBeforeToday - spentToday;
     final tomorrowBase = daysLeftFromTomorrow > 0

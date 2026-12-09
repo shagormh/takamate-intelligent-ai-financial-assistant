@@ -16,7 +16,8 @@ class InsightsScreen extends StatelessWidget {
       listenable: Listenable.merge([store, profileStore]),
       builder: (context, _) {
         final items = store.allSorted;
-        final today = DateTime(2026, 12, 8);
+        final now = DateTime.now();
+        final today = DateTime(now.year, now.month, now.day);
         final todayItems = items.where((e) => e.time.year == today.year && e.time.month == today.month && e.time.day == today.day).toList();
         final spentToday = todayItems.fold<int>(0, (s, e) => s + e.amount);
         final p = profileStore.profile;
@@ -24,9 +25,9 @@ class InsightsScreen extends StatelessWidget {
           monthlySalary: p.monthlySalary,
           savingsGoal: p.savingsGoal,
           fixedExpenses: p.fixedExpenses,
-          daysInMonth: 30,
-          dayOfMonth: 1,
-          spentBeforeToday: 0,
+          daysInMonth: store.daysInCurrentMonth,
+          dayOfMonth: now.day,
+          spentBeforeToday: store.spentBeforeTodayCurrentMonth,
           spentToday: spentToday,
         );
 

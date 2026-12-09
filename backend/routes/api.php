@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AiMentorController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\GoogleAuthController;
@@ -27,4 +28,5 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::apiResource('transactions', TransactionController::class);
     Route::get('/dashboard/summary', [DashboardController::class, 'summary']);
+    Route::post('/ai/chat', [AiMentorController::class, 'chat']);
 });
