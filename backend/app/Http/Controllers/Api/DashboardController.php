@@ -21,7 +21,7 @@ class DashboardController extends Controller
             ->orderByDesc('occurred_at')
             ->get();
 
-        $spentToday = (int) $todayTransactions->sum('amount');
+        $spentToday = (int) $todayTransactions->where('type', 'expense')->sum('amount');
         $monthlySalary = $profile->monthly_salary ?? 0;
         $fixedExpenses = $profile->fixed_expenses ?? 0;
         $savingsGoal = $profile->savings_goal ?? 0;
@@ -31,7 +31,7 @@ class DashboardController extends Controller
         $dateObj = Carbon::parse($date);
         $dayOfMonth = $dateObj->day;
         $daysInMonth = $dateObj->daysInMonth;
-        $spentBeforeToday = (int) Transaction::where('user_id', $userId)
+        $spentBeforeToday = (int) Transaction::where('user_id', $userId)->where('type', 'expense')
             ->whereYear('occurred_at', $dateObj->year)
             ->whereMonth('occurred_at', $dateObj->month)
             ->whereDate('occurred_at', '<', $date)

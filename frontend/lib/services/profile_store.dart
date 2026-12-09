@@ -44,7 +44,9 @@ class ProfileStore extends ChangeNotifier {
   }
 
   Future<void> update(FinancialProfile profile) async {
-    final data = await ApiService.instance.put('/profile', profile.toJson()) as Map<String, dynamic>;
+    final data =
+        await ApiService.instance.put('/profile', profile.toJson())
+            as Map<String, dynamic>;
     _profile = FinancialProfile.fromJson(data);
     isSet = true;
     notifyListeners();

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import '../core/app_colors.dart';
 import '../services/auth_store.dart';
+import '../services/category_store.dart';
+import '../services/extra_finance_store.dart';
 import '../services/expense_store.dart';
 import '../services/profile_store.dart';
 
@@ -25,12 +28,21 @@ class _LoginScreenState extends State<LoginScreen> {
     });
     try {
       if (_isRegister) {
-        await AuthStore.instance.register(name: _name.text.trim(), email: _email.text.trim(), password: _password.text);
+        await AuthStore.instance.register(
+          name: _name.text.trim(),
+          email: _email.text.trim(),
+          password: _password.text,
+        );
       } else {
-        await AuthStore.instance.login(email: _email.text.trim(), password: _password.text);
+        await AuthStore.instance.login(
+          email: _email.text.trim(),
+          password: _password.text,
+        );
       }
       await ProfileStore.instance.load();
       await ExpenseStore.instance.load();
+      await CategoryStore.instance.load();
+      await ExtraFinanceStore.instance.loadAll();
     } catch (e) {
       setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
     } finally {
@@ -47,6 +59,8 @@ class _LoginScreenState extends State<LoginScreen> {
       await AuthStore.instance.loginWithGoogle();
       await ProfileStore.instance.load();
       await ExpenseStore.instance.load();
+      await CategoryStore.instance.load();
+      await ExtraFinanceStore.instance.loadAll();
     } catch (e) {
       setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
     } finally {
@@ -57,7 +71,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7F6),
+      backgroundColor: AppColors.bg,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -65,40 +79,84 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Container(
               constraints: const BoxConstraints(maxWidth: 420),
               padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24), border: Border.all(color: const Color(0xFFE8ECEA))),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: AppColors.border),
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('TakaMate', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: Color(0xFF163B2F))),
+                  const Text(
+                    'TakaMate',
+                    style: TextStyle(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primaryDark,
+                    ),
+                  ),
                   const SizedBox(height: 6),
-                  Text(_isRegister ? 'Create your account' : 'Login to continue', style: TextStyle(color: Colors.grey.shade700)),
+                  Text(
+                    _isRegister ? 'Create your account' : 'Login to continue',
+                    style: TextStyle(color: Colors.grey.shade700),
+                  ),
                   const SizedBox(height: 20),
                   if (_isRegister) ...[
                     TextField(controller: _name, decoration: _dec('Name')),
                     const SizedBox(height: 12),
                   ],
-                  TextField(controller: _email, decoration: _dec('Email'), keyboardType: TextInputType.emailAddress),
+                  TextField(
+                    controller: _email,
+                    decoration: _dec('Email'),
+                    keyboardType: TextInputType.emailAddress,
+                  ),
                   const SizedBox(height: 12),
-                  TextField(controller: _password, decoration: _dec('Password'), obscureText: true),
+                  TextField(
+                    controller: _password,
+                    decoration: _dec('Password'),
+                    obscureText: true,
+                  ),
                   if (_error != null) ...[
                     const SizedBox(height: 12),
-                    Text(_error!, style: const TextStyle(color: Color(0xFFD9534F), fontSize: 13)),
+                    Text(
+                      _error!,
+                      style: const TextStyle(
+                        color: Color(0xFFD9534F),
+                        fontSize: 13,
+                      ),
+                    ),
                   ],
                   const SizedBox(height: 18),
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton(
-                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFF1F7A5A), padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.primary,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
                       onPressed: _loading ? null : _submit,
-                      child: Text(_loading ? 'Please wait...' : (_isRegister ? 'Register' : 'Login'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                      child: Text(
+                        _loading
+                            ? 'Please wait...'
+                            : (_isRegister ? 'Register' : 'Login'),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 10),
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
                       onPressed: _loading ? null : _google,
                       icon: const Icon(Icons.g_mobiledata_rounded, size: 28),
                       label: const Text('Continue with Google'),
@@ -107,7 +165,11 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 6),
                   TextButton(
                     onPressed: () => setState(() => _isRegister = !_isRegister),
-                    child: Text(_isRegister ? 'Already have an account? Login' : 'No account? Register'),
+                    child: Text(
+                      _isRegister
+                          ? 'Already have an account? Login'
+                          : 'No account? Register',
+                    ),
                   ),
                 ],
               ),
@@ -118,5 +180,13 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  InputDecoration _dec(String label) => InputDecoration(labelText: label, filled: true, fillColor: const Color(0xFFF6F7FB), border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none));
+  InputDecoration _dec(String label) => InputDecoration(
+    labelText: label,
+    filled: true,
+    fillColor: const Color(0xFFF6F7FB),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide.none,
+    ),
+  );
 }

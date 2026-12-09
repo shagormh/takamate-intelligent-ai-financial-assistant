@@ -7,7 +7,8 @@ class NotificationService {
   NotificationService._();
   static final NotificationService instance = NotificationService._();
 
-  final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
+  final FlutterLocalNotificationsPlugin _plugin =
+      FlutterLocalNotificationsPlugin();
   bool _initialized = false;
 
   Future<void> init() async {
@@ -21,13 +22,19 @@ class NotificationService {
     // Default to UTC offset based local; good enough for MVP.
     tz.setLocalLocation(tz.getLocation('Asia/Dhaka'));
 
-    final androidPlugin = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+    final androidPlugin = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
     await androidPlugin?.requestNotificationsPermission();
 
     _initialized = true;
   }
 
-  Future<void> scheduleDailyReminder({required int hour, required int minute}) async {
+  Future<void> scheduleDailyReminder({
+    required int hour,
+    required int minute,
+  }) async {
     if (!_initialized || kIsWeb) return;
 
     const details = NotificationDetails(
@@ -41,7 +48,14 @@ class NotificationService {
     );
 
     final now = tz.TZDateTime.now(tz.local);
-    var scheduled = tz.TZDateTime(tz.local, now.year, now.month, now.day, hour, minute);
+    var scheduled = tz.TZDateTime(
+      tz.local,
+      now.year,
+      now.month,
+      now.day,
+      hour,
+      minute,
+    );
     if (scheduled.isBefore(now)) {
       scheduled = scheduled.add(const Duration(days: 1));
     }
@@ -62,7 +76,10 @@ class NotificationService {
     await _plugin.cancel(id: 1001);
   }
 
-  Future<void> showOverspendAlert({required int overspent, required int tomorrowTarget}) async {
+  Future<void> showOverspendAlert({
+    required int overspent,
+    required int tomorrowTarget,
+  }) async {
     if (!_initialized || kIsWeb) return;
     const details = NotificationDetails(
       android: AndroidNotificationDetails(
@@ -76,7 +93,8 @@ class NotificationService {
     await _plugin.show(
       id: 2001,
       title: 'আজ খরচ বেশি হয়েছে',
-      body: 'আজ ৳$overspent বেশি খরচ হয়েছে। কাল ৳$tomorrowTarget রাখলেই অ্যাডজাস্ট হবে।',
+      body:
+          'আজ ৳$overspent বেশি খরচ হয়েছে। কাল ৳$tomorrowTarget রাখলেই অ্যাডজাস্ট হবে।',
       notificationDetails: details,
     );
   }

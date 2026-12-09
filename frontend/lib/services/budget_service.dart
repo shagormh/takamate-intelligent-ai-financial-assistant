@@ -39,11 +39,17 @@ class BudgetService {
     required int spentBeforeToday,
     required int spentToday,
   }) {
-    final variableBudget = math.max(0, monthlySalary - savingsGoal - fixedExpenses);
+    final variableBudget = math.max(
+      0,
+      monthlySalary - savingsGoal - fixedExpenses,
+    );
     final daysLeftIncludingToday = math.max(1, daysInMonth - dayOfMonth + 1);
     final daysLeftFromTomorrow = math.max(0, daysInMonth - dayOfMonth);
     final remainingIncludingToday = variableBudget - spentBeforeToday;
-    final todayBaseLimit = math.max(0, (remainingIncludingToday / daysLeftIncludingToday).ceil());
+    final todayBaseLimit = math.max(
+      0,
+      (remainingIncludingToday / daysLeftIncludingToday).ceil(),
+    );
     final overspent = math.max(0, spentToday - todayBaseLimit);
     final remainingAfterToday = variableBudget - spentBeforeToday - spentToday;
     final tomorrowBase = daysLeftFromTomorrow > 0
@@ -84,7 +90,8 @@ class BudgetService {
         title: 'Plan A: কালই অ্যাডজাস্ট',
         days: 1,
         dailyTarget: tomorrowRecoverTarget,
-        description: 'কাল ৳$tomorrowRecoverTarget রাখলেই আজকের বাড়তি ৳$overspent অ্যাডজাস্ট হয়ে যাবে।',
+        description:
+            'কাল ৳$tomorrowRecoverTarget রাখলেই আজকের বাড়তি ৳$overspent অ্যাডজাস্ট হয়ে যাবে।',
         tag: tomorrowRecoverTarget >= 120 ? 'Recommended' : 'Tight',
       ),
     ];
@@ -92,25 +99,31 @@ class BudgetService {
     if (daysLeftFromTomorrow >= 2) {
       final perDayCut = (overspent / 2).ceil();
       final target = math.max(0, todayBaseLimit - perDayCut);
-      plans.add(RecoveryPlan(
-        title: 'Plan B: ২ দিনে অ্যাডজাস্ট',
-        days: 2,
-        dailyTarget: target,
-        description: 'আগামী ২ দিন প্রতিদিন ৳$target রাখলে অ্যাডজাস্ট হয়ে যাবে।',
-        tag: 'Balanced',
-      ));
+      plans.add(
+        RecoveryPlan(
+          title: 'Plan B: ২ দিনে অ্যাডজাস্ট',
+          days: 2,
+          dailyTarget: target,
+          description:
+              'আগামী ২ দিন প্রতিদিন ৳$target রাখলে অ্যাডজাস্ট হয়ে যাবে।',
+          tag: 'Balanced',
+        ),
+      );
     }
 
-    if (daysLeftFromTomorrow >= 3 && (tomorrowRecoverTarget < 120 || overspent > 100)) {
+    if (daysLeftFromTomorrow >= 3 &&
+        (tomorrowRecoverTarget < 120 || overspent > 100)) {
       final perDayCut = (overspent / 3).ceil();
       final target = math.max(0, todayBaseLimit - perDayCut);
-      plans.add(RecoveryPlan(
-        title: 'Plan C: ৩ দিনে অ্যাডজাস্ট',
-        days: 3,
-        dailyTarget: target,
-        description: 'আগামী ৩ দিন প্রতিদিন ৳$target রাখলে চাপ কম থাকবে।',
-        tag: 'Easy',
-      ));
+      plans.add(
+        RecoveryPlan(
+          title: 'Plan C: ৩ দিনে অ্যাডজাস্ট',
+          days: 3,
+          dailyTarget: target,
+          description: 'আগামী ৩ দিন প্রতিদিন ৳$target রাখলে চাপ কম থাকবে।',
+          tag: 'Easy',
+        ),
+      );
     }
 
     return plans;

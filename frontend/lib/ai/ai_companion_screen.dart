@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import '../core/app_colors.dart';
 import 'mentor_service.dart';
+import '../services/api_service.dart';
 import '../services/budget_service.dart';
 import '../services/expense_store.dart';
 import '../services/profile_store.dart';
@@ -24,10 +26,82 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
     ),
   ];
 
+  @override
+  void initState() {
+    super.initState();
+    _loadHistory();
+  }
+
+  Future<void> _loadHistory() async {
+    try {
+      final data =
+          await ApiService.instance.get('/ai/history') as List<dynamic>;
+      if (data.isEmpty || !mounted) return;
+      final loaded = data.map((e) {
+        final m = e as Map<String, dynamic>;
+        return _Msg(
+          fromUser: m['role'] == 'user',
+          text: (m['content'] ?? '').toString(),
+        );
+      }).toList();
+      final last =
+          data.lastWhere(
+                (e) => (e as Map<String, dynamic>)['role'] == 'assistant',
+                orElse: () => null,
+              )
+              as Map<String, dynamic>?;
+      setState(() {
+        _messages
+          ..clear()
+          ..addAll(loaded);
+        final sugg = (last?['suggestions'] as List<dynamic>?)
+            ?.map((e) => e.toString())
+            .toList();
+        if (sugg != null && sugg.isNotEmpty) _suggestions = sugg;
+      });
+    } catch (_) {
+      // Offline: keep welcome message only.
+    }
+  }
+
+  Future<void> _saveMessage(
+    String role,
+    String content, [
+    List<String>? suggestions,
+  ]) async {
+    try {
+      await ApiService.instance.post('/ai/history', {
+        'role': role,
+        'content': content,
+        'suggestions': suggestions,
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _clearHistory() async {
+    try {
+      await ApiService.instance.delete('/ai/history');
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _messages
+        ..clear()
+        ..add(
+          const _Msg(
+            fromUser: false,
+            text:
+                'আসসালামু আলাইকুম! আমি TakaMate। আজকের খরচ বা বাজেট নিয়ে সাহায্য করতে পারি।',
+          ),
+        );
+      _suggestions = null;
+      _tipDismissed = false;
+    });
+  }
+
   BudgetSummary _currentSummary() {
     final store = ExpenseStore.instance;
     final profile = ProfileStore.instance.profile;
-    final spentToday = store.todayItems.fold<int>(0, (s, e) => s + e.amount);
+    final spentToday = store.todayExpenses.fold<int>(0, (s, e) => s + e.amount);
     const budget = BudgetService();
     final now = DateTime.now();
     return budget.calculate(
@@ -55,7 +129,7 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
 
     final summary = _currentSummary();
     final totals = <String, int>{};
-    for (final e in store.allSorted) {
+    for (final e in store.allSorted.where((x) => x.isExpense)) {
       totals[e.category] = (totals[e.category] ?? 0) + e.amount;
     }
     final total = totals.values.fold<int>(0, (s, v) => s + v);
@@ -97,7 +171,7 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
     final now = DateTime.now();
     final totals = <String, int>{};
     for (final e in store.allSorted) {
-      if (e.time.year == now.year && e.time.month == now.month) {
+      if (e.isExpense && e.time.year == now.year && e.time.month == now.month) {
         totals[e.category] = (totals[e.category] ?? 0) + e.amount;
       }
     }
@@ -108,7 +182,7 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
       fixedExpenses: profileStore.profile.fixedExpenses,
       categoryTotalsThisMonth: totals,
       todayItems: store.todayItems,
-      spentToday: store.todayItems.fold<int>(0, (s, e) => s + e.amount),
+      spentToday: store.todayExpenses.fold<int>(0, (s, e) => s + e.amount),
     );
   }
 
@@ -130,6 +204,8 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
       _suggestions = result.suggestions;
       _typing = false;
     });
+    await _saveMessage('user', text);
+    await _saveMessage('assistant', result.reply, result.suggestions);
   }
 
   @override
@@ -142,7 +218,7 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
       builder: (context, _) {
         final tip = _tipDismissed ? null : _proactiveTip();
         return Scaffold(
-          backgroundColor: const Color(0xFFF5F7F6),
+          backgroundColor: AppColors.bg,
           body: SafeArea(
             child: Column(
               children: [
@@ -151,13 +227,27 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'AI Companion',
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF163B2F),
-                        ),
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'AI Companion',
+                              style: TextStyle(
+                                fontSize: 28,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.primaryDark,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Clear chat history',
+                            icon: const Icon(
+                              Icons.delete_sweep_outlined,
+                              color: AppColors.primaryDark,
+                            ),
+                            onPressed: _clearHistory,
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 6),
                       Text(
@@ -197,9 +287,7 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
                             decoration: BoxDecoration(
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: const Color(0xFFE8ECEA),
-                              ),
+                              border: Border.all(color: AppColors.border),
                             ),
                             child: const Row(
                               mainAxisSize: MainAxisSize.min,
@@ -209,7 +297,7 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
                                   height: 14,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
-                                    color: Color(0xFF1F7A5A),
+                                    color: AppColors.primary,
                                   ),
                                 ),
                                 SizedBox(width: 8),
@@ -236,13 +324,13 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
                           constraints: const BoxConstraints(maxWidth: 300),
                           decoration: BoxDecoration(
                             color: m.fromUser
-                                ? const Color(0xFF1F7A5A)
+                                ? AppColors.primary
                                 : Colors.white,
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(
                               color: m.fromUser
-                                  ? const Color(0xFF1F7A5A)
-                                  : const Color(0xFFE8ECEA),
+                                  ? AppColors.primary
+                                  : AppColors.border,
                             ),
                           ),
                           child: Text(
@@ -289,7 +377,7 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
                       const SizedBox(width: 8),
                       IconButton.filled(
                         style: IconButton.styleFrom(
-                          backgroundColor: const Color(0xFF1F7A5A),
+                          backgroundColor: AppColors.primary,
                         ),
                         onPressed: _typing ? null : () => _send(),
                         icon: const Icon(
@@ -322,7 +410,7 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
         children: [
           const Icon(
             Icons.lightbulb_rounded,
-            color: Color(0xFF1F7A5A),
+            color: AppColors.primary,
             size: 20,
           ),
           const SizedBox(width: 10),
@@ -334,7 +422,7 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
                   'TakaMate Tip',
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF1F7A5A),
+                    color: AppColors.primary,
                     fontSize: 13,
                   ),
                 ),

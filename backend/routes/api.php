@@ -2,6 +2,11 @@
 
 use App\Http\Controllers\Api\AiMentorController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\ConsentController;
+use App\Http\Controllers\Api\DebtController;
+use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\SavingsGoalController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\GoogleAuthController;
 use App\Http\Controllers\Api\ProfileController;
@@ -27,6 +32,29 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/profile', [ProfileController::class, 'update']);
 
     Route::apiResource('transactions', TransactionController::class);
+    Route::get('/categories', [CategoryController::class, 'index']);
+    Route::post('/categories', [CategoryController::class, 'store']);
+    Route::delete('/categories/{category}', [CategoryController::class, 'destroy']);
     Route::get('/dashboard/summary', [DashboardController::class, 'summary']);
     Route::post('/ai/chat', [AiMentorController::class, 'chat']);
+    Route::get('/ai/history', [AiMentorController::class, 'history']);
+    Route::post('/ai/history', [AiMentorController::class, 'saveMessage']);
+    Route::delete('/ai/history', [AiMentorController::class, 'clearHistory']);
+
+    Route::get('/savings-goals', [SavingsGoalController::class, 'index']);
+    Route::post('/savings-goals', [SavingsGoalController::class, 'store']);
+    Route::put('/savings-goals/{savingsGoal}', [SavingsGoalController::class, 'update']);
+    Route::delete('/savings-goals/{savingsGoal}', [SavingsGoalController::class, 'destroy']);
+
+    Route::get('/debts', [DebtController::class, 'index']);
+    Route::post('/debts', [DebtController::class, 'store']);
+    Route::put('/debts/{debt}', [DebtController::class, 'update']);
+    Route::delete('/debts/{debt}', [DebtController::class, 'destroy']);
+    Route::post('/debts/{debt}/payments', [DebtController::class, 'storePayment']);
+
+    Route::get('/notifications', [NotificationController::class, 'index']);
+    Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead']);
+
+    Route::get('/consents', [ConsentController::class, 'index']);
+    Route::put('/consents', [ConsentController::class, 'update']);
 });

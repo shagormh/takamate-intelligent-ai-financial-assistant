@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/app_colors.dart';
 import '../../models/expense.dart';
 
 class ExpenseTile extends StatelessWidget {
@@ -59,39 +60,80 @@ class ExpenseTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFE8ECEA)),
+          border: Border.all(color: AppColors.border),
         ),
         child: Row(
-        children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(color: const Color(0xFFF2F7F5), borderRadius: BorderRadius.circular(12)),
-            child: Icon(_categoryIcon(expense.category), color: const Color(0xFF1F7A5A)),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(expense.title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: Color(0xFF163B2F))),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Text(time, style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(color: sourceColor.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(20)),
-                      child: Text(_sourceLabel(expense.source), style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: sourceColor)),
-                    ),
-                  ],
-                ),
-              ],
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF2F7F5),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                _categoryIcon(expense.category),
+                color: AppColors.primary,
+              ),
             ),
-          ),
-          Text('৳${expense.amount}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF163B2F))),
-        ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    expense.title,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primaryDark,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Text(
+                        time,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: sourceColor.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          _sourceLabel(expense.source),
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: sourceColor,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              expense.isIncome ? '+৳${expense.amount}' : '৳${expense.amount}',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: expense.isIncome
+                    ? AppColors.primary
+                    : AppColors.primaryDark,
+              ),
+            ),
+          ],
         ),
       ),
     );

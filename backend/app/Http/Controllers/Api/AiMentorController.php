@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\AiChatMessage;
 use App\Models\FinancialProfile;
 use App\Models\Transaction;
 use Illuminate\Http\Request;
@@ -23,6 +24,41 @@ class AiMentorController extends Controller
         return response()->json($this->fallback($data['message'], $context) + ['mode' => 'rule-based']);
     }
 
+    public function history(Request $request)
+    {
+        return response()->json(
+            AiChatMessage::where('user_id', $request->user()->id)
+                ->orderBy('created_at')
+                ->limit(100)
+                ->get()
+        );
+    }
+
+    public function saveMessage(Request $request)
+    {
+        $data = $request->validate([
+            'role' => 'required|in:user,assistant,system',
+            'content' => 'required|string|max:5000',
+            'suggestions' => 'nullable|array',
+            'suggestions.*' => 'string|max:200',
+        ]);
+
+        $message = AiChatMessage::create([
+            'user_id' => $request->user()->id,
+            'role' => $data['role'],
+            'content' => $data['content'],
+            'suggestions' => $data['suggestions'] ?? null,
+        ]);
+
+        return response()->json($message, 201);
+    }
+
+    public function clearHistory(Request $request)
+    {
+        AiChatMessage::where('user_id', $request->user()->id)->delete();
+        return response()->json(['message' => 'Cleared']);
+    }
+
     private function buildContext(int $userId, string $userName): array
     {
         $profile = FinancialProfile::where('user_id', $userId)->first();
@@ -33,8 +69,8 @@ class AiMentorController extends Controller
         $savingsGoal = $profile->savings_goal ?? 0;
         $variableBudget = max(0, $monthlySalary - $fixedExpenses - $savingsGoal);
 
-        $spentToday = (int) Transaction::where('user_id', $userId)->whereDate('occurred_at', $today)->sum('amount');
-        $spentBeforeToday = (int) Transaction::where('user_id', $userId)
+        $spentToday = (int) Transaction::where('user_id', $userId)->where('type', 'expense')->whereDate('occurred_at', $today)->sum('amount');
+        $spentBeforeToday = (int) Transaction::where('user_id', $userId)->where('type', 'expense')
             ->whereYear('occurred_at', $today->year)
             ->whereMonth('occurred_at', $today->month)
             ->whereDate('occurred_at', '<', $today->toDateString())
@@ -45,7 +81,7 @@ class AiMentorController extends Controller
         $overspent = max(0, $spentToday - $todayBaseLimit);
         $tomorrowRecoverTarget = max(0, $todayBaseLimit - $overspent);
 
-        $categoryTotals = Transaction::where('user_id', $userId)
+        $categoryTotals = Transaction::where('user_id', $userId)->where('type', 'expense')
             ->whereYear('occurred_at', $today->year)
             ->whereMonth('occurred_at', $today->month)
             ->groupBy('category')

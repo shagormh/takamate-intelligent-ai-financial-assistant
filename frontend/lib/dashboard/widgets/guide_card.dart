@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/app_colors.dart';
 import '../../services/budget_service.dart';
 
 class GuideCard extends StatelessWidget {
@@ -30,23 +31,29 @@ class GuideCard extends StatelessWidget {
     } else if (hasRoom) {
       bg = const Color(0xFFF2FAF7);
       border = const Color(0xFFD7EBE2);
-      accent = const Color(0xFF1F7A5A);
+      accent = AppColors.primary;
       icon = Icons.check_circle_rounded;
       title = 'আপনি অনট্র্যাকে আছেন';
-      message = 'আজ ৳${summary.savedAmount} কম খরচ হয়েছে। কাল স্বাভাবিকভাবে ৳${summary.todayBaseLimit} রাখলেই সেভিংস গোল ঠিক থাকবে।';
+      message =
+          'আজ ৳${summary.savedAmount} কম খরচ হয়েছে। কাল স্বাভাবিকভাবে ৳${summary.todayBaseLimit} রাখলেই সেভিংস গোল ঠিক থাকবে।';
     } else {
       bg = const Color(0xFFF2FAF7);
       border = const Color(0xFFD7EBE2);
-      accent = const Color(0xFF1F7A5A);
+      accent = AppColors.primary;
       icon = Icons.check_circle_rounded;
       title = 'আজকের বাজেট ঠিক আছে';
-      message = 'কালও ৳${summary.todayBaseLimit} রাখলেই আপনার ৳5,000 সেভিংস গোল ঠিক থাকবে।';
+      message =
+          'কালও ৳${summary.todayBaseLimit} রাখলেই আপনার ৳5,000 সেভিংস গোল ঠিক থাকবে।';
     }
 
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(18), border: Border.all(color: border)),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: border),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -54,17 +61,46 @@ class GuideCard extends StatelessWidget {
             children: [
               Icon(icon, color: accent, size: 20),
               const SizedBox(width: 8),
-              Expanded(child: Text(title, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: accent))),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: accent,
+                  ),
+                ),
+              ),
               if (overBudget)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(color: accent.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(20)),
-                  child: const Text('Action needed', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFFD9534F))),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Text(
+                    'Action needed',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFFD9534F),
+                    ),
+                  ),
                 ),
             ],
           ),
           const SizedBox(height: 10),
-          Text(message, style: const TextStyle(fontSize: 13.5, color: Color(0xFF2F3A36), height: 1.45)),
+          Text(
+            message,
+            style: const TextStyle(
+              fontSize: 13.5,
+              color: Color(0xFF2F3A36),
+              height: 1.45,
+            ),
+          ),
           if (overBudget) ...[
             const SizedBox(height: 12),
             SizedBox(
@@ -77,14 +113,20 @@ class GuideCard extends StatelessWidget {
                   foregroundColor: const Color(0xFFB24A47),
                   side: const BorderSide(color: Color(0xFFE7C8C5)),
                   padding: const EdgeInsets.symmetric(vertical: 12),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
               ),
             ),
             const SizedBox(height: 8),
             Text(
               'নোটিফিকেশন: “আজ খরচ বেশি হয়েছে, কালকের প্ল্যান বেছে নিন।” (real push later via FCM/local notification)',
-              style: TextStyle(fontSize: 11, color: Colors.grey.shade600, height: 1.4),
+              style: TextStyle(
+                fontSize: 11,
+                color: Colors.grey.shade600,
+                height: 1.4,
+              ),
             ),
           ],
         ],

@@ -28,10 +28,12 @@ class TransactionController extends Controller
             'title' => 'required|string|max:255',
             'category' => 'required|string|max:100',
             'amount' => 'required|integer|min:1',
+            'type' => 'nullable|in:expense,income',
             'source' => 'nullable|string|max:50',
             'occurred_at' => 'required|date',
         ]);
         $data['source'] = $data['source'] ?? 'manual';
+        $data['type'] = $data['type'] ?? 'expense';
         $data['user_id'] = $request->user()->id;
 
         $transaction = Transaction::create($data);
@@ -51,6 +53,7 @@ class TransactionController extends Controller
             'title' => 'required|string|max:255',
             'category' => 'required|string|max:100',
             'amount' => 'required|integer|min:1',
+            'type' => 'nullable|in:expense,income',
             'source' => 'nullable|string|max:50',
             'occurred_at' => 'required|date',
         ]);

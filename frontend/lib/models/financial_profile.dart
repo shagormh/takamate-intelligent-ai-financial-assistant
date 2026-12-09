@@ -28,7 +28,9 @@ class FinancialProfile {
       fixedExpenses: (json['fixed_expenses'] as num).toInt(),
       savingsGoal: (json['savings_goal'] as num).toInt(),
       language: json['language'] ?? 'Bangla',
-      dailyReminderEnabled: json['daily_reminder_enabled'] == true || json['daily_reminder_enabled'] == 1,
+      dailyReminderEnabled:
+          json['daily_reminder_enabled'] == true ||
+          json['daily_reminder_enabled'] == 1,
       reminderHour: (json['reminder_hour'] as num?)?.toInt() ?? 21,
       reminderMinute: (json['reminder_minute'] as num?)?.toInt() ?? 0,
     );
