@@ -5,6 +5,7 @@ import '../services/auth_store.dart';
 import '../services/notification_service.dart';
 import '../services/extra_finance_store.dart';
 import '../services/profile_store.dart';
+import '../shared/widgets/app_text_field.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -405,21 +406,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(
-              controller: titleC,
-              decoration: const InputDecoration(labelText: 'Title'),
-            ),
-            TextField(
+            AppTextField(controller: titleC, label: 'Title'),
+            AppTextField(
               controller: targetC,
+              label: 'Target amount (৳)',
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Target amount (৳)'),
             ),
-            TextField(
+            AppTextField(
               controller: savedC,
+              label: 'Saved so far (৳, optional)',
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Saved so far (৳, optional)',
-              ),
             ),
           ],
         ),
@@ -461,10 +457,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(
-                controller: personC,
-                decoration: const InputDecoration(labelText: 'Person name'),
-              ),
+              AppTextField(controller: personC, label: 'Person name'),
               DropdownButtonFormField<String>(
                 initialValue: direction,
                 decoration: const InputDecoration(labelText: 'Direction'),
@@ -482,10 +475,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   if (v != null) setD(() => direction = v);
                 },
               ),
-              TextField(
+              AppTextField(
                 controller: amountC,
+                label: 'Amount (৳)',
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Amount (৳)'),
               ),
             ],
           ),
@@ -522,10 +515,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Pay ${debt['person_name'] ?? ''}'),
-        content: TextField(
+        content: AppTextField(
           controller: amountC,
+          label: 'Amount (৳)',
           keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'Amount (৳)'),
           autofocus: true,
         ),
         actions: [
@@ -843,9 +836,5 @@ class _ProfileScreenState extends State<ProfileScreen> {
   );
 
   Widget _field(TextEditingController c, String label, TextInputType type) =>
-      TextField(
-        controller: c,
-        keyboardType: type,
-        decoration: _decoration(label),
-      );
+      AppTextField(controller: c, label: label, keyboardType: type);
 }

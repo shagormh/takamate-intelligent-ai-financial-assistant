@@ -5,6 +5,7 @@ import '../models/expense.dart';
 import '../services/category_store.dart';
 import '../services/expense_store.dart';
 import '../services/profile_store.dart';
+import '../shared/widgets/app_text_field.dart';
 import '../shared/widgets/expense_details_sheet.dart';
 import '../shared/widgets/expense_tile.dart';
 
@@ -155,33 +156,14 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                   }),
                 ),
                 const SizedBox(height: 12),
-                TextField(
+                AppTextField(
                   controller: amountController,
+                  label: 'Amount (৳)',
+                  prefixText: '৳ ',
                   keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    labelText: 'Amount (৳)',
-                    prefixText: '৳ ',
-                    filled: true,
-                    fillColor: const Color(0xFFF6F7FB),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
                 ),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: titleController,
-                  decoration: InputDecoration(
-                    labelText: 'Description',
-                    filled: true,
-                    fillColor: const Color(0xFFF6F7FB),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
-                ),
+                AppTextField(controller: titleController, label: 'Description'),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
                   initialValue:

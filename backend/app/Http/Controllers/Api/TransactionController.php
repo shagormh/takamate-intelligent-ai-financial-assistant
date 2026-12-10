@@ -29,6 +29,7 @@ class TransactionController extends Controller
             'category' => 'required|string|max:100',
             'amount' => 'required|integer|min:1',
             'type' => 'nullable|in:expense,income',
+            'note' => 'nullable|string|max:255',
             'source' => 'nullable|string|max:50',
             'occurred_at' => 'required|date',
         ]);
@@ -54,6 +55,7 @@ class TransactionController extends Controller
             'category' => 'required|string|max:100',
             'amount' => 'required|integer|min:1',
             'type' => 'nullable|in:expense,income',
+            'note' => 'nullable|string|max:255',
             'source' => 'nullable|string|max:50',
             'occurred_at' => 'required|date',
         ]);

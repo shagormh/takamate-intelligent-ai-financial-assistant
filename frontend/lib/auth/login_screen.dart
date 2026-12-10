@@ -5,6 +5,7 @@ import '../services/category_store.dart';
 import '../services/extra_finance_store.dart';
 import '../services/expense_store.dart';
 import '../services/profile_store.dart';
+import '../shared/widgets/app_text_field.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -103,22 +104,25 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 20),
                   if (_isRegister) ...[
-                    TextField(
+                    AppTextField(
                       controller: _name,
-                      decoration: _dec('Name', Icons.person_outline),
+                      label: 'Name',
+                      prefixIcon: Icons.person_outline,
                     ),
                     const SizedBox(height: 12),
                   ],
-                  TextField(
+                  AppTextField(
                     controller: _email,
-                    decoration: _dec('Email', Icons.email_outlined),
+                    label: 'Email',
+                    prefixIcon: Icons.email_outlined,
                     keyboardType: TextInputType.emailAddress,
                     autofillHints: const [AutofillHints.email],
                   ),
                   const SizedBox(height: 12),
-                  TextField(
+                  AppTextField(
                     controller: _password,
-                    decoration: _dec('Password', Icons.lock_outline),
+                    label: 'Password',
+                    prefixIcon: Icons.lock_outline,
                     obscureText: true,
                     autofillHints: const [AutofillHints.password],
                   ),
@@ -184,22 +188,4 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
   }
-
-  // Material outlined text fields (visible outline, focused state highlighted).
-  InputDecoration _dec(String label, [IconData? icon]) => InputDecoration(
-    labelText: label,
-    prefixIcon: icon == null
-        ? null
-        : Icon(icon, size: 20, color: Colors.grey.shade600),
-    filled: false,
-    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: BorderSide(color: Colors.grey.shade400),
-    ),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: const BorderSide(color: AppColors.primary, width: 2),
-    ),
-  );
 }

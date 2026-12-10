@@ -10,6 +10,7 @@ import '../services/extra_finance_store.dart';
 import '../services/expense_store.dart';
 import '../services/notification_service.dart';
 import '../services/profile_store.dart';
+import '../shared/widgets/app_text_field.dart';
 import '../shared/widgets/expense_details_sheet.dart';
 import '../shared/widgets/expense_tile.dart';
 import 'widgets/budget_summary_card.dart';
@@ -195,32 +196,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     }),
                   ),
                   const SizedBox(height: 12),
-                  TextField(
+                  AppTextField(
                     controller: amountController,
+                    label: 'Amount (৳)',
+                    prefixText: '৳ ',
                     keyboardType: TextInputType.number,
-                    decoration: InputDecoration(
-                      labelText: 'Amount (৳)',
-                      prefixText: '৳ ',
-                      filled: true,
-                      fillColor: const Color(0xFFF6F7FB),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
                   ),
                   const SizedBox(height: 12),
-                  TextField(
+                  AppTextField(
                     controller: titleController,
-                    decoration: InputDecoration(
-                      labelText: 'Description (e.g., Breakfast)',
-                      filled: true,
-                      fillColor: const Color(0xFFF6F7FB),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
+                    label: 'Description (e.g., Breakfast)',
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(

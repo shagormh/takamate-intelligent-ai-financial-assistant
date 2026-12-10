@@ -34,34 +34,45 @@ class ApiService {
     }
   }
 
+  static const _timeout = Duration(seconds: 10);
+
   Future<dynamic> get(String path) async {
-    final res = await http.get(Uri.parse('$baseUrl$path'), headers: _headers());
+    final res = await http
+        .get(Uri.parse('$baseUrl$path'), headers: _headers())
+        .timeout(_timeout);
     return _handle(res);
   }
 
-  Future<dynamic> post(String path, Map<String, dynamic> body) async {
-    final res = await http.post(
-      Uri.parse('$baseUrl$path'),
-      headers: _headers(),
-      body: jsonEncode(body),
-    );
+  Future<dynamic> post(
+    String path,
+    Map<String, dynamic> body, {
+    Duration? timeout,
+  }) async {
+    final res = await http
+        .post(
+          Uri.parse('$baseUrl$path'),
+          headers: _headers(),
+          body: jsonEncode(body),
+        )
+        .timeout(timeout ?? _timeout);
     return _handle(res);
   }
 
   Future<dynamic> put(String path, Map<String, dynamic> body) async {
-    final res = await http.put(
-      Uri.parse('$baseUrl$path'),
-      headers: _headers(),
-      body: jsonEncode(body),
-    );
+    final res = await http
+        .put(
+          Uri.parse('$baseUrl$path'),
+          headers: _headers(),
+          body: jsonEncode(body),
+        )
+        .timeout(_timeout);
     return _handle(res);
   }
 
   Future<dynamic> delete(String path) async {
-    final res = await http.delete(
-      Uri.parse('$baseUrl$path'),
-      headers: _headers(),
-    );
+    final res = await http
+        .delete(Uri.parse('$baseUrl$path'), headers: _headers())
+        .timeout(_timeout);
     return _handle(res);
   }
 

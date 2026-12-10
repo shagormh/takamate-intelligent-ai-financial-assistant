@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\AiMentorController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\CategoryController;
+use App\Http\Controllers\Api\ConversationController;
 use App\Http\Controllers\Api\ConsentController;
 use App\Http\Controllers\Api\DebtController;
 use App\Http\Controllers\Api\NotificationController;
@@ -37,6 +38,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/categories/{category}', [CategoryController::class, 'destroy']);
     Route::get('/dashboard/summary', [DashboardController::class, 'summary']);
     Route::post('/ai/chat', [AiMentorController::class, 'chat']);
+    Route::get('/ai/models', [AiMentorController::class, 'models']);
+    Route::get('/ai/conversations', [ConversationController::class, 'index']);
+    Route::post('/ai/conversations', [ConversationController::class, 'store']);
+    Route::delete('/ai/conversations/{conversation}', [ConversationController::class, 'destroy']);
     Route::get('/ai/history', [AiMentorController::class, 'history']);
     Route::post('/ai/history', [AiMentorController::class, 'saveMessage']);
     Route::delete('/ai/history', [AiMentorController::class, 'clearHistory']);

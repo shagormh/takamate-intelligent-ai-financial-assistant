@@ -6,6 +6,7 @@ class Expense {
   final DateTime time;
   final String source; // manual, voice, call
   final String type; // expense | income
+  final String note;
 
   const Expense({
     required this.id,
@@ -15,6 +16,7 @@ class Expense {
     required this.time,
     required this.source,
     this.type = 'expense',
+    this.note = '',
   });
 
   bool get isIncome => type == 'income';
@@ -29,6 +31,7 @@ class Expense {
       time: DateTime.parse(json['occurred_at']).toLocal(),
       source: json['source'] ?? 'manual',
       type: json['type'] ?? 'expense',
+      note: json['note'] ?? '',
     );
   }
 
@@ -40,6 +43,7 @@ class Expense {
       'amount_paisa': amount * 100,
       'source': source,
       'type': type,
+      'note': note.isEmpty ? null : note,
       'occurred_at': time.toIso8601String(),
     };
   }

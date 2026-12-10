@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../core/app_colors.dart';
 import 'mentor_service.dart';
+import 'ml_intent_classifier.dart';
+import '../models/expense.dart';
 import '../services/api_service.dart';
 import '../services/budget_service.dart';
 import '../services/expense_store.dart';
 import '../services/extra_finance_store.dart';
 import '../services/profile_store.dart';
+import '../shared/widgets/app_text_field.dart';
 
 class AiCompanionScreen extends StatefulWidget {
   const AiCompanionScreen({super.key});
@@ -17,7 +21,15 @@ class AiCompanionScreen extends StatefulWidget {
 class _AiCompanionScreenState extends State<AiCompanionScreen> {
   bool _tipDismissed = false;
   bool _typing = false;
+  int? _conversationId;
   List<String>? _suggestions;
+  String _selectedModel = 'gemini-flash-lite-latest';
+  List<Map<String, String>> _models = const [
+    {'id': 'gemini-flash-lite-latest', 'label': 'Flash Lite (Fast)'},
+    {'id': 'gemini-flash-latest', 'label': 'Flash Latest'},
+    {'id': 'gemini-3.5-flash-lite', 'label': '3.5 Flash Lite'},
+    {'id': 'gemini-3.1-flash-lite', 'label': '3.1 Flash Lite'},
+  ];
   final _controller = TextEditingController();
   final _messages = <_Msg>[
     const _Msg(
@@ -30,13 +42,69 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
   @override
   void initState() {
     super.initState();
-    _loadHistory();
+    _loadLatestConversation();
+    _loadModelSelection();
   }
 
-  Future<void> _loadHistory() async {
+  Future<void> _loadModelSelection() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString('gemini_model');
+      if (saved != null && saved.isNotEmpty && mounted) {
+        setState(() => _selectedModel = saved);
+      }
+    } catch (_) {}
     try {
       final data =
-          await ApiService.instance.get('/ai/history') as List<dynamic>;
+          await ApiService.instance.get('/ai/models') as Map<String, dynamic>;
+      final models = (data['models'] as List<dynamic>?)
+          ?.map(
+            (e) => {
+              'id': (e as Map<String, dynamic>)['id'].toString(),
+              'label': (e['label'] ?? e['id']).toString(),
+            },
+          )
+          .toList();
+      if (models != null && models.isNotEmpty && mounted) {
+        setState(() => _models = models);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _selectModel(String id) async {
+    setState(() => _selectedModel = id);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('gemini_model', id);
+    } catch (_) {}
+    if (!mounted) return;
+    final label = _models.firstWhere(
+      (m) => m['id'] == id,
+      orElse: () => {'label': id},
+    )['label'];
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text('Model: $label')));
+  }
+
+  Future<void> _loadLatestConversation() async {
+    try {
+      final conversations =
+          await ApiService.instance.get('/ai/conversations') as List<dynamic>;
+      if (conversations.isNotEmpty) {
+        final first = conversations.first as Map<String, dynamic>;
+        _conversationId = (first['id'] as num?)?.toInt();
+      }
+    } catch (_) {}
+    await _loadHistory(_conversationId);
+  }
+
+  Future<void> _loadHistory([int? conversationId]) async {
+    try {
+      final path = conversationId == null
+          ? '/ai/history'
+          : '/ai/history?conversation_id=$conversationId';
+      final data = await ApiService.instance.get(path) as List<dynamic>;
       if (data.isEmpty || !mounted) return;
       final loaded = data.map((e) {
         final m = e as Map<String, dynamic>;
@@ -71,19 +139,53 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
     List<String>? suggestions,
   ]) async {
     try {
-      await ApiService.instance.post('/ai/history', {
-        'role': role,
-        'content': content,
-        'suggestions': suggestions,
-      });
+      final saved =
+          await ApiService.instance.post('/ai/history', {
+                'role': role,
+                'content': content,
+                'suggestions': suggestions,
+                'conversation_id': _conversationId,
+              })
+              as Map<String, dynamic>;
+      final cid = (saved['conversation_id'] as num?)?.toInt();
+      if (cid != null) _conversationId = cid;
     } catch (_) {}
+  }
+
+  Future<void> _newConversation() async {
+    int? newId;
+    try {
+      final data =
+          await ApiService.instance.post('/ai/conversations', {})
+              as Map<String, dynamic>;
+      newId = (data['id'] as num?)?.toInt();
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _conversationId = newId;
+      _messages
+        ..clear()
+        ..add(
+          const _Msg(
+            fromUser: false,
+            text:
+                'আসসালামু আলাইকুম! আমি TakaMate। আজকের খরচ বা বাজেট নিয়ে সাহায্য করতে পারি।',
+          ),
+        );
+      _suggestions = null;
+      _tipDismissed = false;
+    });
   }
 
   Future<void> _clearHistory() async {
     try {
-      await ApiService.instance.delete('/ai/history');
+      final path = _conversationId == null
+          ? '/ai/history'
+          : '/ai/history?conversation_id=$_conversationId';
+      await ApiService.instance.delete(path);
     } catch (_) {}
     if (!mounted) return;
+    _conversationId = null;
     setState(() {
       _messages
         ..clear()
@@ -188,14 +290,92 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
         totals[e.category] = (totals[e.category] ?? 0) + e.amount;
       }
     }
+    final yesterday = now.subtract(const Duration(days: 1));
+    final yesterdayTotal = store.allSorted
+        .where(
+          (e) =>
+              e.isExpense &&
+              e.time.year == yesterday.year &&
+              e.time.month == yesterday.month &&
+              e.time.day == yesterday.day,
+        )
+        .fold<int>(0, (s, e) => s + e.amount);
+    final todayStart = DateTime(now.year, now.month, now.day);
+    final start7 = todayStart.subtract(const Duration(days: 6));
+    final last7 = <String, int>{};
+    for (final e in store.allSorted.where((x) => x.isExpense)) {
+      final day = DateTime(e.time.year, e.time.month, e.time.day);
+      if (!day.isBefore(start7) && !day.isAfter(todayStart)) {
+        last7[e.category] = (last7[e.category] ?? 0) + e.amount;
+      }
+    }
+    int bdt(dynamic paisa) => ((paisa as num?)?.toInt() ?? 0) ~/ 100;
+    final debts = ExtraFinanceStore.instance.debts;
+    final overdue = <String>[];
+    String? prepaid;
+    for (final d in debts) {
+      final due = DateTime.tryParse((d['due_date'] ?? '').toString());
+      final remaining = bdt(d['remaining_paisa']);
+      if (remaining > 0 &&
+          due != null &&
+          due.isBefore(DateTime(now.year, now.month, now.day))) {
+        overdue.add('${d['person_name']} ৳$remaining');
+      }
+    }
+    for (final e in store.allSorted.where((x) => x.isExpense)) {
+      final m = RegExp(r'(\d+)\s*diner').firstMatch(e.note);
+      if (m == null) continue;
+      final days = int.tryParse(m.group(1)!);
+      if (days == null || days <= 0) continue;
+      final start = DateTime(e.time.year, e.time.month, e.time.day);
+      final end = start.add(Duration(days: days - 1));
+      if (!todayStart.isBefore(start) && !todayStart.isAfter(end)) {
+        prepaid = '${e.title} (${e.note})';
+        break;
+      }
+    }
+    final allUserTexts = _messages
+        .where((m) => m.fromUser)
+        .map((m) => m.text)
+        .toList();
+    // Context-window management: obligations/prepaid from recent messages only.
+    final recentUserTexts = allUserTexts.length > 20
+        ? allUserTexts.sublist(allUserTexts.length - 20)
+        : allUserTexts;
+    final obligations = MentorService.extractObligations(recentUserTexts);
+    final chatPrepaid = MentorService.extractChatPrepaid(recentUserTexts);
+    final allTexts = _messages.map((m) => m.text).toList();
+
     return MentorContext(
       summary: _currentSummary(),
       profileSet: profileStore.isSet,
+      monthlySalary: profileStore.profile.monthlySalary,
       savingsGoal: profileStore.profile.savingsGoal,
       fixedExpenses: profileStore.profile.fixedExpenses,
       categoryTotalsThisMonth: totals,
       todayItems: store.todayItems,
       spentToday: store.todayExpenses.fold<int>(0, (s, e) => s + e.amount),
+      monthTotal: totals.values.fold<int>(0, (s, v) => s + v),
+      yesterdayTotal: yesterdayTotal,
+      lentTotal: debts
+          .where((d) => d['direction'] == 'lent')
+          .fold<int>(0, (s, d) => s + bdt(d['remaining_paisa'])),
+      borrowedTotal: debts
+          .where((d) => d['direction'] == 'borrowed')
+          .fold<int>(0, (s, d) => s + bdt(d['remaining_paisa'])),
+      overdueDebtLabels: overdue,
+      last7ByCategory: last7,
+      prepaidLabel: prepaid ?? chatPrepaid,
+      chatObligations: obligations.labels,
+      chatObligationTotal: obligations.total,
+      debtsDetail: debts.map((d) {
+        final due = (d['due_date'] ?? '').toString();
+        return '${d['person_name'] ?? ''} (${d['direction'] == 'lent' ? 'lent' : 'borrowed'}) ৳${bdt(d['remaining_paisa'])}${due.isNotEmpty ? ' due $due' : ''}';
+      }).toList(),
+      rememberedName: MentorService.extractRememberedName(allUserTexts),
+      lastMentionedCategory: MentorService.extractLastMentionedCategory(
+        allTexts,
+      ),
     );
   }
 
@@ -209,16 +389,94 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
     _controller.clear();
 
     // Key-free local mentor: brief typing pause, then rule-based reply from real data.
-    await Future<void>.delayed(const Duration(milliseconds: 450));
-    if (!mounted) return;
-    final result = MentorService.reply(text, _mentorContext());
+    // Typing is always cleared in finally so the indicator can never get stuck.
+    var botText = '';
+    var sugg = <String>[];
+    final banglish = !RegExp(r'[\u0980-\u09FF]').hasMatch(text);
+    try {
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+      if (!mounted) return;
+      await MlIntentClassifier.instance.load();
+      final mlIntent = MlIntentClassifier.instance.predict(text);
+      final result = MentorService.reply(
+        text,
+        _mentorContext(),
+        mlIntent: mlIntent,
+      );
+      botText = result.reply;
+      sugg = result.suggestions;
+
+      if (result.action == 'add_expense' && result.actionAmount != null) {
+        try {
+          await ExpenseStore.instance.add(
+            Expense(
+              id: '0',
+              title: result.actionTitle ?? result.actionCategory ?? 'Expense',
+              category: result.actionCategory ?? 'Other',
+              amount: result.actionAmount!,
+              time: DateTime.now(),
+              source: 'manual',
+              type: result.actionIsIncome ? 'income' : 'expense',
+              note: result.actionPeriodDays > 1
+                  ? '${result.actionPeriodDays} diner'
+                  : '',
+            ),
+          );
+          final period = result.actionPeriodDays > 1
+              ? (banglish
+                    ? ' — ${result.actionPeriodDays} din cover korbe, tai agami koyek din ei khate alada khoroch lagbe na'
+                    : ' — ${result.actionPeriodDays} দিন cover করবে, তাই আগামী কয়েক দিন এই খাতে আলাদা খরচ লাগবে না')
+              : '';
+          botText = banglish
+              ? 'Jog hoyeche: ${result.actionTitle} — ৳${result.actionAmount} (${result.actionCategory})$period.'
+              : 'যোগ হয়েছে: ${result.actionTitle} — ৳${result.actionAmount} (${result.actionCategory})$period।';
+          sugg = banglish
+              ? const ['Ajker khoroch dekhao', 'Aj koto khoroch korte pari?']
+              : const ['আজকের খরচ দেখাও', 'আজ কত খরচ করতে পারি?'];
+        } catch (_) {
+          botText = banglish
+              ? 'Sorry, jog kora jai nai (backend connect nai). Abar try korun.'
+              : 'দুঃখিত, যোগ করা যায়নি (backend connect নেই)। আবার try করুন।';
+        }
+      } else {
+        // LLM path: backend Gemini (when key set) with rule-based fallback.
+        try {
+          final data =
+              await ApiService.instance.post('/ai/chat', {
+                    'message': text,
+                    'conversation_id': _conversationId,
+                    'model': _selectedModel,
+                  }, timeout: const Duration(seconds: 45))
+                  as Map<String, dynamic>;
+          final reply = (data['reply'] ?? '').toString();
+          if (reply.isNotEmpty) {
+            botText = reply;
+            final s = (data['suggestions'] as List<dynamic>?)
+                ?.map((e) => e.toString())
+                .where((e) => e.isNotEmpty)
+                .take(3)
+                .toList();
+            if (s != null && s.isNotEmpty) sugg = s;
+          }
+        } catch (_) {
+          // Backend offline / LLM unavailable -> keep local mentor reply.
+        }
+      }
+    } catch (_) {
+      botText = banglish ? 'Sorry, abar try korun.' : 'দুঃখিত, আবার try করুন।';
+    } finally {
+      if (mounted && _typing) {
+        setState(() => _typing = false);
+      }
+    }
+
+    if (!mounted || botText.isEmpty) return;
     setState(() {
-      _messages.add(_Msg(fromUser: false, text: result.reply));
-      _suggestions = result.suggestions;
-      _typing = false;
+      _messages.add(_Msg(fromUser: false, text: botText));
+      if (sugg.isNotEmpty) _suggestions = sugg;
     });
     await _saveMessage('user', text);
-    await _saveMessage('assistant', result.reply, result.suggestions);
+    await _saveMessage('assistant', botText, sugg);
   }
 
   @override
@@ -251,6 +509,45 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
                                 color: AppColors.primaryDark,
                               ),
                             ),
+                          ),
+                          PopupMenuButton<String>(
+                            tooltip: 'Model select koro',
+                            icon: const Icon(
+                              Icons.tune_rounded,
+                              color: AppColors.primaryDark,
+                            ),
+                            onSelected: _selectModel,
+                            itemBuilder: (context) => [
+                              for (final m in _models)
+                                PopupMenuItem<String>(
+                                  value: m['id'],
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        m['id'] == _selectedModel
+                                            ? Icons.check_circle_rounded
+                                            : Icons.circle_outlined,
+                                        size: 18,
+                                        color: AppColors.primary,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          m['label'] ?? m['id'] ?? '',
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                            ],
+                          ),
+                          IconButton(
+                            tooltip: 'New chat',
+                            icon: const Icon(
+                              Icons.add_comment_outlined,
+                              color: AppColors.primaryDark,
+                            ),
+                            onPressed: _newConversation,
                           ),
                           IconButton(
                             tooltip: 'Clear chat history',
@@ -365,25 +662,9 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
                   child: Row(
                     children: [
                       Expanded(
-                        child: TextField(
+                        child: AppTextField(
                           controller: _controller,
-                          decoration: InputDecoration(
-                            hintText: 'Ask TakaMate...',
-                            filled: true,
-                            fillColor: Colors.white,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: const BorderSide(
-                                color: Color(0xFFE2EAE7),
-                              ),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: const BorderSide(
-                                color: Color(0xFFE2EAE7),
-                              ),
-                            ),
-                          ),
+                          hint: 'Ask TakaMate...',
                           onSubmitted: (_) => _send(),
                         ),
                       ),
