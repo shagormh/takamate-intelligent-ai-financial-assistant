@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../core/app_colors.dart';
 import 'mentor_service.dart';
@@ -27,12 +28,27 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
   List<Map<String, String>> _models = const [
     {'id': 'gemini-flash-lite-latest', 'label': 'Flash Lite (Fast)'},
     {'id': 'gemini-flash-latest', 'label': 'Flash Latest'},
+    {'id': 'gemini-2.5-flash', 'label': '2.5 Flash'},
+    {'id': 'gemini-2.5-flash-lite', 'label': '2.5 Flash Lite'},
+    {'id': 'gemini-3.5-flash', 'label': '3.5 Flash'},
     {'id': 'gemini-3.5-flash-lite', 'label': '3.5 Flash Lite'},
+    {'id': 'gemini-3.6-flash', 'label': '3.6 Flash'},
+    {'id': 'gemini-3.7-flash', 'label': '3.7 Flash'},
+    {'id': 'gemini-3.8-flash', 'label': '3.8 Flash'},
+    {'id': 'gemini-3-flash-preview', 'label': '3 Flash Preview'},
     {'id': 'gemini-3.1-flash-lite', 'label': '3.1 Flash Lite'},
+    {'id': 'gemini-3.1-flash-lite-preview', 'label': '3.1 Flash Lite Preview'},
+    {'id': 'gemini-pro-latest', 'label': 'Pro Latest'},
+    {'id': 'gemini-2.5-pro', 'label': '2.5 Pro'},
+    {'id': 'gemini-3.1-pro-preview', 'label': '3.1 Pro Preview'},
+    {'id': 'gemma-4-31b-it', 'label': 'Gemma 4 31B'},
+    {'id': 'gemma-4-26b-a4b-it', 'label': 'Gemma 4 26B'},
+    {'id': 'gemini-omni-flash-preview', 'label': 'Omni Flash Preview'},
   ];
   final _controller = TextEditingController();
+  final _scrollController = ScrollController();
   final _messages = <_Msg>[
-    const _Msg(
+    _Msg(
       fromUser: false,
       text:
           'আসসালামু আলাইকুম! আমি TakaMate। আজকের খরচ বা বাজেট নিয়ে সাহায্য করতে পারি।',
@@ -44,6 +60,29 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
     super.initState();
     _loadLatestConversation();
     _loadModelSelection();
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _scrollToBottom({bool animate = true}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scrollController.hasClients) return;
+      final target = _scrollController.position.maxScrollExtent;
+      if (animate) {
+        _scrollController.animateTo(
+          target,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      } else {
+        _scrollController.jumpTo(target);
+      }
+    });
   }
 
   Future<void> _loadModelSelection() async {
@@ -111,6 +150,7 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
         return _Msg(
           fromUser: m['role'] == 'user',
           text: (m['content'] ?? '').toString(),
+          serverId: (m['id'] as num?)?.toInt(),
         );
       }).toList();
       final last =
@@ -128,12 +168,13 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
             .toList();
         if (sugg != null && sugg.isNotEmpty) _suggestions = sugg;
       });
+      _scrollToBottom(animate: false);
     } catch (_) {
       // Offline: keep welcome message only.
     }
   }
 
-  Future<void> _saveMessage(
+  Future<int?> _saveMessage(
     String role,
     String content, [
     List<String>? suggestions,
@@ -149,7 +190,30 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
               as Map<String, dynamic>;
       final cid = (saved['conversation_id'] as num?)?.toInt();
       if (cid != null) _conversationId = cid;
-    } catch (_) {}
+      return (saved['id'] as num?)?.toInt();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _copyMessage(String text) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Copied')));
+  }
+
+  Future<void> _deleteMessage(int index) async {
+    if (index < 0 || index >= _messages.length) return;
+    final msg = _messages[index];
+    if (msg.serverId != null) {
+      try {
+        await ApiService.instance.delete('/ai/history/${msg.serverId}');
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    setState(() => _messages.removeAt(index));
   }
 
   Future<void> _newConversation() async {
@@ -166,7 +230,7 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
       _messages
         ..clear()
         ..add(
-          const _Msg(
+          _Msg(
             fromUser: false,
             text:
                 'আসসালামু আলাইকুম! আমি TakaMate। আজকের খরচ বা বাজেট নিয়ে সাহায্য করতে পারি।',
@@ -190,7 +254,7 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
       _messages
         ..clear()
         ..add(
-          const _Msg(
+          _Msg(
             fromUser: false,
             text:
                 'আসসালামু আলাইকুম! আমি TakaMate। আজকের খরচ বা বাজেট নিয়ে সাহায্য করতে পারি।',
@@ -386,6 +450,7 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
       _messages.add(_Msg(fromUser: true, text: text));
       _typing = true;
     });
+    _scrollToBottom();
     _controller.clear();
 
     // Key-free local mentor: brief typing pause, then rule-based reply from real data.
@@ -475,8 +540,17 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
       _messages.add(_Msg(fromUser: false, text: botText));
       if (sugg.isNotEmpty) _suggestions = sugg;
     });
-    await _saveMessage('user', text);
-    await _saveMessage('assistant', botText, sugg);
+    _scrollToBottom();
+    final userServerId = await _saveMessage('user', text);
+    final botServerId = await _saveMessage('assistant', botText, sugg);
+    if (mounted && _messages.length >= 2) {
+      if (userServerId != null) {
+        _messages[_messages.length - 2].serverId = userServerId;
+      }
+      if (botServerId != null) {
+        _messages.last.serverId = botServerId;
+      }
+    }
   }
 
   @override
@@ -582,6 +656,7 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
                 if (tip != null) _tipCard(tip),
                 Expanded(
                   child: ListView.builder(
+                    controller: _scrollController,
                     padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
                     itemCount: _messages.length + (_typing ? 1 : 0),
                     itemBuilder: (context, i) {
@@ -643,14 +718,59 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
                                   : AppColors.border,
                             ),
                           ),
-                          child: Text(
-                            m.text,
-                            style: TextStyle(
-                              color: m.fromUser
-                                  ? Colors.white
-                                  : const Color(0xFF2F3A36),
-                              height: 1.4,
-                            ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SelectableText(
+                                m.text,
+                                style: TextStyle(
+                                  color: m.fromUser
+                                      ? Colors.white
+                                      : const Color(0xFF2F3A36),
+                                  height: 1.4,
+                                ),
+                              ),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    tooltip: 'Copy',
+                                    visualDensity: VisualDensity.compact,
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 28,
+                                      minHeight: 28,
+                                    ),
+                                    icon: Icon(
+                                      Icons.copy_rounded,
+                                      size: 15,
+                                      color: m.fromUser
+                                          ? Colors.white70
+                                          : Colors.grey.shade600,
+                                    ),
+                                    onPressed: () => _copyMessage(m.text),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Delete',
+                                    visualDensity: VisualDensity.compact,
+                                    padding: EdgeInsets.zero,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 28,
+                                      minHeight: 28,
+                                    ),
+                                    icon: Icon(
+                                      Icons.delete_outline_rounded,
+                                      size: 15,
+                                      color: m.fromUser
+                                          ? Colors.white70
+                                          : const Color(0xFFD9534F),
+                                    ),
+                                    onPressed: () => _deleteMessage(i),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
                       );
@@ -755,5 +875,6 @@ class _AiCompanionScreenState extends State<AiCompanionScreen> {
 class _Msg {
   final bool fromUser;
   final String text;
-  const _Msg({required this.fromUser, required this.text});
+  int? serverId;
+  _Msg({required this.fromUser, required this.text, this.serverId});
 }

@@ -17,16 +17,33 @@ use Illuminate\Support\Facades\Log;
 // otherwise rule-based fallback from real MySQL data.
 class AiMentorController extends Controller
 {
+    private const MODELS = [
+        'gemini-flash-lite-latest' => 'Flash Lite (Fast)',
+        'gemini-flash-latest' => 'Flash Latest',
+        'gemini-2.5-flash' => '2.5 Flash',
+        'gemini-2.5-flash-lite' => '2.5 Flash Lite',
+        'gemini-3.5-flash' => '3.5 Flash',
+        'gemini-3.5-flash-lite' => '3.5 Flash Lite',
+        'gemini-3.6-flash' => '3.6 Flash',
+        'gemini-3.7-flash' => '3.7 Flash',
+        'gemini-3.8-flash' => '3.8 Flash',
+        'gemini-3-flash-preview' => '3 Flash Preview',
+        'gemini-3.1-flash-lite' => '3.1 Flash Lite',
+        'gemini-3.1-flash-lite-preview' => '3.1 Flash Lite Preview',
+        'gemini-pro-latest' => 'Pro Latest',
+        'gemini-2.5-pro' => '2.5 Pro',
+        'gemini-3.1-pro-preview' => '3.1 Pro Preview',
+        'gemma-4-31b-it' => 'Gemma 4 31B',
+        'gemma-4-26b-a4b-it' => 'Gemma 4 26B',
+        'gemini-omni-flash-preview' => 'Omni Flash Preview',
+    ];
     public function models()
     {
         return response()->json([
             'default' => config('services.gemini.model', 'gemini-flash-lite-latest'),
-            'models' => [
-                ['id' => 'gemini-flash-lite-latest', 'label' => 'Flash Lite (Fast)'],
-                ['id' => 'gemini-flash-latest', 'label' => 'Flash Latest'],
-                ['id' => 'gemini-3.5-flash-lite', 'label' => '3.5 Flash Lite'],
-                ['id' => 'gemini-3.1-flash-lite', 'label' => '3.1 Flash Lite'],
-            ],
+            'models' => collect(self::MODELS)
+                ->map(fn ($label, $id) => ['id' => $id, 'label' => $label])
+                ->values(),
         ]);
     }
 
@@ -40,7 +57,7 @@ class AiMentorController extends Controller
 
         $context = $this->buildContext($request->user()->id, $request->user()->name ?? '');
 
-        $allowedModels = ['gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+        $allowedModels = array_keys(self::MODELS);
         $requestedModel = $data['model'] ?? null;
         $model = ($requestedModel && in_array($requestedModel, $allowedModels, true))
             ? $requestedModel
@@ -113,6 +130,15 @@ class AiMentorController extends Controller
         return response()->json($message, 201);
     }
 
+    public function destroyMessage(Request $request, AiChatMessage $message)
+    {
+        if ((int) $message->user_id !== (int) $request->user()->id) {
+            abort(403, 'Forbidden');
+        }
+        $message->delete();
+        return response()->json(['message' => 'Deleted']);
+    }
+
     public function clearHistory(Request $request)
     {
         if ($request->filled('conversation_id')) {
@@ -181,48 +207,54 @@ class AiMentorController extends Controller
                     ],
                 ];
 
-            $response = null;
-            for ($attempt = 0; $attempt < 3; $attempt++) {
-                $response = Http::timeout(20)
-                    ->withHeaders(['x-goog-api-key' => $apiKey, 'Content-Type' => 'application/json'])
-                    ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent", $payload);
+            // Rotate through candidate models: selected first, then defaults.
+            // Handles 503 (overloaded) and timeouts per model, time-boxed.
+            $candidates = array_values(array_unique([
+                $model,
+                config('services.gemini.model', 'gemini-flash-lite-latest'),
+                'gemini-3.5-flash-lite',
+                'gemini-3.1-flash-lite',
+            ]));
 
-                if ($response->successful()) {
-                    break;
+            foreach ($candidates as $candidate) {
+                for ($attempt = 0; $attempt < 2; $attempt++) {
+                    try {
+                        $response = Http::timeout(15)
+                            ->withHeaders(['x-goog-api-key' => $apiKey, 'Content-Type' => 'application/json'])
+                            ->post("https://generativelanguage.googleapis.com/v1beta/models/{$candidate}:generateContent", $payload);
+                    } catch (\Throwable $e) {
+                        Log::warning('Gemini mentor error', ['error' => $e->getMessage(), 'model' => $candidate]);
+                        break;
+                    }
+
+                    if ($response->successful()) {
+                        Log::info('Gemini OK', ['model' => $candidate]);
+                        $text = $response->json('candidates.0.content.parts.0.text');
+                        $parsed = json_decode(trim((string) $text), true);
+                        if (!is_array($parsed) || empty($parsed['reply']) || !is_string($parsed['reply'])) {
+                            break;
+                        }
+                        $suggestions = array_values(array_filter(array_map(
+                            fn ($s) => is_string($s) ? trim($s) : '',
+                            (array) ($parsed['suggestions'] ?? [])
+                        )));
+                        return [
+                            'reply' => $parsed['reply'],
+                            'suggestions' => array_slice($suggestions, 0, 3),
+                        ];
+                    }
+
+                    Log::warning('Gemini API failed', ['status' => $response->status(), 'model' => $candidate, 'body' => $response->body()]);
+                    if ($response->status() !== 503) {
+                        break;
+                    }
+                    sleep(1);
                 }
-                Log::warning('Gemini API failed', ['status' => $response->status(), 'body' => $response->body()]);
-                if ($response->status() !== 503 || $attempt === 2) {
-                    return null;
-                }
-                sleep(1);
             }
 
-            if (!$response || !$response->successful()) {
-                return null;
-            }
-
-            $text = $response->json('candidates.0.content.parts.0.text');
-            $parsed = json_decode(trim((string) $text), true);
-            if (!is_array($parsed) || empty($parsed['reply']) || !is_string($parsed['reply'])) {
-                return null;
-            }
-
-            $suggestions = array_values(array_filter(array_map(
-                fn ($s) => is_string($s) ? trim($s) : '',
-                (array) ($parsed['suggestions'] ?? [])
-            )));
-
-            return [
-                'reply' => $parsed['reply'],
-                'suggestions' => array_slice($suggestions, 0, 3),
-            ];
+            return null;
         } catch (\Throwable $e) {
             Log::warning('Gemini mentor error', ['error' => $e->getMessage(), 'model' => $model]);
-            // Selected model timed out/unavailable: fail over to the default model once.
-            $defaultModel = config('services.gemini.model', 'gemini-flash-lite-latest');
-            if (!$isFallback && $model !== $defaultModel) {
-                return $this->geminiChat($request, $message, $context, $apiKey, $defaultModel, true);
-            }
             return null;
         }
     }

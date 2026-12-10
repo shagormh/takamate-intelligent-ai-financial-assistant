@@ -45,6 +45,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/ai/history', [AiMentorController::class, 'history']);
     Route::post('/ai/history', [AiMentorController::class, 'saveMessage']);
     Route::delete('/ai/history', [AiMentorController::class, 'clearHistory']);
+    Route::delete('/ai/history/{message}', [AiMentorController::class, 'destroyMessage']);
 
     Route::get('/savings-goals', [SavingsGoalController::class, 'index']);
     Route::post('/savings-goals', [SavingsGoalController::class, 'store']);
