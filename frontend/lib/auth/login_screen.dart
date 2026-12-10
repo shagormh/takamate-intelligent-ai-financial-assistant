@@ -103,19 +103,24 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 20),
                   if (_isRegister) ...[
-                    TextField(controller: _name, decoration: _dec('Name')),
+                    TextField(
+                      controller: _name,
+                      decoration: _dec('Name', Icons.person_outline),
+                    ),
                     const SizedBox(height: 12),
                   ],
                   TextField(
                     controller: _email,
-                    decoration: _dec('Email'),
+                    decoration: _dec('Email', Icons.email_outlined),
                     keyboardType: TextInputType.emailAddress,
+                    autofillHints: const [AutofillHints.email],
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: _password,
-                    decoration: _dec('Password'),
+                    decoration: _dec('Password', Icons.lock_outline),
                     obscureText: true,
+                    autofillHints: const [AutofillHints.password],
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: 12),
@@ -180,13 +185,21 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  InputDecoration _dec(String label) => InputDecoration(
+  // Material outlined text fields (visible outline, focused state highlighted).
+  InputDecoration _dec(String label, [IconData? icon]) => InputDecoration(
     labelText: label,
-    filled: true,
-    fillColor: const Color(0xFFF6F7FB),
-    border: OutlineInputBorder(
+    prefixIcon: icon == null
+        ? null
+        : Icon(icon, size: 20, color: Colors.grey.shade600),
+    filled: false,
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+    enabledBorder: OutlineInputBorder(
       borderRadius: BorderRadius.circular(14),
-      borderSide: BorderSide.none,
+      borderSide: BorderSide(color: Colors.grey.shade400),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: const BorderSide(color: AppColors.primary, width: 2),
     ),
   );
 }
