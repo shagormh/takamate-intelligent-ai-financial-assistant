@@ -49,6 +49,22 @@ void main() {
     expect(r.actionTitle!.toLowerCase(), contains('current bill'));
   });
 
+  test('natural add phrasing creates action', () {
+    final r = MentorService.reply(
+      'ekta transaction add koro current bill 500 tk',
+      _ctx(),
+    );
+    expect(r.action, 'add_expense');
+    expect(r.actionAmount, 500);
+    expect(r.actionCategory, 'Bills');
+  });
+
+  test('bangla যোগ phrasing creates action', () {
+    final r = MentorService.reply('কারেন্ট বিল ৫০০ টাকা যোগ করো', _ctx());
+    expect(r.action, 'add_expense');
+    expect(r.actionAmount, 500);
+  });
+
   test('add without amount asks for amount', () {
     final r = MentorService.reply('bill add koro', _ctx());
     expect(r.action, isNull);

@@ -13,11 +13,17 @@ class DashboardController extends Controller
     public function summary(Request $request)
     {
         $userId = $request->user()->id;
-        $date = $request->input('date', Carbon::today()->toDateString());
+        $date = $request->input('date', Carbon::today('Asia/Dhaka')->toDateString());
         $profile = FinancialProfile::where('user_id', $userId)->first();
 
+        // occurred_at is stored in UTC; $date is a local (app timezone) date.
+        $dateObj = Carbon::parse($date, 'Asia/Dhaka');
+        $dayStartUtc = $dateObj->copy()->startOfDay()->utc()->toDateTimeString();
+        $dayEndUtc = $dateObj->copy()->endOfDay()->utc()->toDateTimeString();
+        $monthStartUtc = $dateObj->copy()->startOfMonth()->utc()->toDateTimeString();
+
         $todayTransactions = Transaction::where('user_id', $userId)
-            ->whereDate('occurred_at', $date)
+            ->whereBetween('occurred_at', [$dayStartUtc, $dayEndUtc])
             ->orderByDesc('occurred_at')
             ->get();
 
@@ -28,13 +34,11 @@ class DashboardController extends Controller
         $variableBudget = max(0, $monthlySalary - $fixedExpenses - $savingsGoal);
 
         // Dynamic month context from the requested date (no fixed assumptions).
-        $dateObj = Carbon::parse($date);
         $dayOfMonth = $dateObj->day;
         $daysInMonth = $dateObj->daysInMonth;
         $spentBeforeToday = (int) Transaction::where('user_id', $userId)->where('type', 'expense')
-            ->whereYear('occurred_at', $dateObj->year)
-            ->whereMonth('occurred_at', $dateObj->month)
-            ->whereDate('occurred_at', '<', $date)
+            ->where('occurred_at', '>=', $monthStartUtc)
+            ->where('occurred_at', '<', $dayStartUtc)
             ->sum('amount');
         $daysLeftIncludingToday = max(1, $daysInMonth - $dayOfMonth + 1);
         $remainingAfterToday = $variableBudget - $spentBeforeToday - $spentToday;

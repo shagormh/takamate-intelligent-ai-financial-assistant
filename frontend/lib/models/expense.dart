@@ -44,7 +44,7 @@ class Expense {
       'source': source,
       'type': type,
       'note': note.isEmpty ? null : note,
-      'occurred_at': time.toIso8601String(),
+      'occurred_at': time.toUtc().toIso8601String(),
     };
   }
 }

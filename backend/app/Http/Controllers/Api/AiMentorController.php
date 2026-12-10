@@ -194,8 +194,8 @@ class AiMentorController extends Controller
                                 . 'Use ONLY numbers from the financial context JSON. Never invent amounts, dates or transactions. '
                                 . 'If needed data is missing, say what is needed instead of guessing. '
                                 . 'For spending advice today, consider remaining budget, recent category spending and any prepaid purchases in history. '
-                                . 'You CANNOT add, edit or delete transactions. Never claim that you added or updated anything, and never invent totals that are not in the context. '
-                                . 'If the user asks to add an expense, tell them to use the Add Expense button or write exactly like: "500 tk current bill add koro". '
+                                . 'You CANNOT add, edit or delete transactions yourself, and never claim that you added or updated anything, and never invent totals that are not in the context. '
+                                . 'If the user asks to add an expense, reply asking them to write it like "500 tk current bill add koro" — the app will add it automatically when they write in that format. '
                                 . 'Return JSON only: {"reply":"...","suggestions":["...","...","..."]} with max 3 short actionable suggestions in the user language.',
                         ]],
                     ],
@@ -262,18 +262,22 @@ class AiMentorController extends Controller
     private function buildContext(int $userId, string $userName): array
     {
         $profile = FinancialProfile::where('user_id', $userId)->first();
-        $today = Carbon::today();
+        $today = Carbon::today('Asia/Dhaka');
 
         $monthlySalary = $profile->monthly_salary ?? 0;
         $fixedExpenses = $profile->fixed_expenses ?? 0;
         $savingsGoal = $profile->savings_goal ?? 0;
         $variableBudget = max(0, $monthlySalary - $fixedExpenses - $savingsGoal);
 
-        $spentToday = (int) Transaction::where('user_id', $userId)->where('type', 'expense')->whereDate('occurred_at', $today)->sum('amount');
+        $dayStartUtc = $today->copy()->startOfDay()->utc()->toDateTimeString();
+        $dayEndUtc = $today->copy()->endOfDay()->utc()->toDateTimeString();
+        $monthStartUtc = $today->copy()->startOfMonth()->utc()->toDateTimeString();
+        $spentToday = (int) Transaction::where('user_id', $userId)->where('type', 'expense')
+            ->whereBetween('occurred_at', [$dayStartUtc, $dayEndUtc])
+            ->sum('amount');
         $spentBeforeToday = (int) Transaction::where('user_id', $userId)->where('type', 'expense')
-            ->whereYear('occurred_at', $today->year)
-            ->whereMonth('occurred_at', $today->month)
-            ->whereDate('occurred_at', '<', $today->toDateString())
+            ->where('occurred_at', '>=', $monthStartUtc)
+            ->where('occurred_at', '<', $dayStartUtc)
             ->sum('amount');
 
         $daysLeft = max(1, $today->daysInMonth - $today->day + 1);

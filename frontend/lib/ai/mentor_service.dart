@@ -341,8 +341,8 @@ class MentorService {
   static MentorReply? _tryAddAction(String input, String q, bool bl) {
     final hasAdd =
         _has(q, MentorIntents.addExpense) ||
-        RegExp(r'\badd\b').hasMatch(q) ||
-        q.contains('যোগ করে');
+        RegExp(r'\b(add|entry|record|log)\b').hasMatch(q) ||
+        q.contains('যোগ');
     if (!hasAdd) return null;
     final amount = _parseAmount(input);
     if (amount == null) return null;

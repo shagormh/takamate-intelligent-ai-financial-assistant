@@ -23,6 +23,18 @@ class MentorIntents {
     'add expense',
     'add income',
     'income jog',
+    'যোগ',
+    'bosiye dao',
+    'add kore dao',
+    'add kore',
+    'record koro',
+    'log koro',
+    'save koro',
+    'transaction add',
+    'expense add',
+    'khoroch add',
+    'বসিয়ে দাও',
+    'লিখে দাও',
   ]);
 
   static const thanks = IntentKeywords('thanks', [
