@@ -16,6 +16,12 @@ use App\Http\Controllers\Api\UserController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
+Route::get('/', fn () => response()->json([
+    'ok' => true,
+    'app' => 'TakaMate',
+    'message' => 'TakaMate API running. Use /api/health or app endpoints.',
+]));
+
 Route::get('/health', fn () => response()->json(['ok' => true, 'app' => 'TakaMate']));
 
 Route::post('/register', [AuthController::class, 'register']);
